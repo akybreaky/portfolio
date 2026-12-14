@@ -6,8 +6,18 @@
   <title>An-Khiem Le</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:ital,wght@0,200;0,300;0,400;0,500;0,600;0,700;1,300;1,400&family=IBM+Plex+Mono:ital,wght@0,400;1,300;1,400&family=Roboto&family=Tinos:ital,wght@0,400;1,400;1,700&family=Pinyon+Script&family=Gilda+Display&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&family=Caveat:wght@400;600;700&family=Homemade+Apple&family=Reenie+Beanie&family=Gochi+Hand&family=Special+Elite&family=La+Belle+Aurore&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:ital,wght@0,200;0,300;0,400;0,500;0,600;0,700;1,300;1,400&family=IBM+Plex+Mono:ital,wght@0,400;1,300;1,400&family=Roboto&family=Tinos:ital,wght@0,400;1,400;1,700&family=Pinyon+Script&family=Gilda+Display&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&family=Caveat:wght@400;600;700&family=Homemade+Apple&family=Reenie+Beanie&family=Caveat+Brush&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/style.css" />
+  <meta name="theme-color" content="#f6f5f1" />
+  <script>
+    /* pick light or dark before the page draws: the visitor's last choice, else their device setting */
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem("theme"); } catch (e) {}
+      if (t !== "dark" && t !== "light") t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
 </head>
 <body>
 
@@ -20,7 +30,15 @@
       <a href="#albums">(3) Albums</a>
       <a href="#postcard">(4) Postcard</a>
     </nav>
-    <div class="topbar__status mono"><span class="dot"></span> <span data-clock></span></div>
+    <div class="topbar__end">
+      <div class="topbar__status mono"><span class="dot"></span> <span data-clock></span></div>
+      <button class="theme-toggle" type="button" data-theme-toggle aria-pressed="false" aria-label="Dark mode" title="Dark mode">
+        <span class="theme-toggle__knob">
+          <svg class="theme-toggle__sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
+          <svg class="theme-toggle__moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.6A8.5 8.5 0 0 1 9.4 4a8.5 8.5 0 1 0 10.6 10.6z"/></svg>
+        </span>
+      </button>
+    </div>
   </header>
 
   <main id="top">
@@ -92,10 +110,10 @@
       <div class="objects">
         <p class="objects__label serif"><em>Collecting Objects</em><br><span class="mono">click one to look inside</span></p>
         <div class="objects__row">
-          <a class="object" href="#work"      style="--r:-8deg;--x:0px;--y:-34px;--s:1.12"><span class="num">1</span><img alt="" data-obj="folder" /><span class="object__cap mono">work</span></a>
-          <a class="object" href="#listening" style="--r:10deg;--x:-10px;--y:26px;--s:.9"><span class="num">2</span><img alt="" data-obj="disc" /><span class="object__cap mono">listening</span></a>
-          <a class="object" href="#albums"    style="--r:-4deg;--x:14px;--y:-8px;--s:1.24"><span class="num">3</span><img alt="" data-obj="books" /><span class="object__cap mono">photo albums</span></a>
-          <a class="object" href="#postcard"  style="--r:7deg;--x:0px;--y:34px;--s:.98"><span class="num">4</span><img alt="" data-obj="letter" /><span class="object__cap mono">write to me</span></a>
+          <a class="object" href="#work"      style="--r:-6deg;--x:0px;--y:-30px;--sw:.931"><span class="num">1</span><img alt="" data-obj="folder" /><span class="object__cap mono">work</span></a>
+          <a class="object" href="#listening" style="--r:8deg;--x:-10px;--y:24px;--sw:1;--z:.88"><span class="num">2</span><img alt="" data-obj="disc" /><span class="object__cap mono">listening</span></a>
+          <a class="object" href="#albums"    style="--r:-4deg;--x:14px;--y:-8px;--sw:1.104"><span class="num">3</span><img alt="" data-obj="books" /><span class="object__cap mono">photo albums</span></a>
+          <a class="object" href="#postcard"  style="--r:5deg;--x:0px;--y:30px;--sw:1.216"><span class="num">4</span><img alt="" data-obj="letter" /><span class="object__cap mono">write to me</span></a>
         </div>
       </div>
     </section>
@@ -195,7 +213,7 @@
                   </div>
                   <label class="pc__stamp" title="Add your own photo as the stamp">
                     <input type="file" accept="image/*" data-pc-stamp-file hidden />
-                    <span class="pc__stamp-art" data-pc-stamp><img alt="" data-obj="stamp" data-pc-stamp-img /><span class="mono pc__stamp-val">0.55</span></span>
+                    <span class="pc__stamp-art" data-pc-stamp><img alt="" data-pc-stamp-img /><span class="mono pc__stamp-val">0.55</span></span>
                     <span class="pc__stamp-tip mono">+ your photo</span>
                   </label>
                 </div>
@@ -250,8 +268,12 @@
         <span data-credit hidden>Placeholder objects: Microsoft Fluent Emoji (MIT)</span>
         <a href="#top">Back to top ↑</a>
       </div>
-      <img class="footer__float f1" alt="" data-obj="clover" />
-      <img class="footer__float f2" alt="" data-obj="planet" />
+      <!-- floating objects: drag them around (positions: --x / --y, size: --w, tilt: --r) -->
+      <div class="footer__float" style="--x:38%;--y:16px;--w:112px;--r:-8deg;--delay:0s;--mx:4%;--my:18px"><img src="img/objects/toast.webp" alt="" draggable="false" /></div>
+      <div class="footer__float" style="--x:71%;--y:22px;--w:132px;--r:-6deg;--delay:-1.4s;--mx:24%;--my:4px"><img src="img/objects/plane.webp" alt="" draggable="false" /></div>
+      <div class="footer__float" style="--x:63%;--y:150px;--w:92px;--r:6deg;--delay:-3.1s;--mx:46%;--my:14px"><img src="img/objects/skater.webp" alt="" draggable="false" /></div>
+      <div class="footer__float" style="--x:54%;--y:320px;--w:84px;--r:10deg;--delay:-4.4s;--mx:66%;--my:8px"><img src="img/objects/teabag.webp" alt="" draggable="false" /></div>
+      <div class="footer__float" style="--x:66%;--y:400px;--w:96px;--r:-10deg;--delay:-2.2s;--mx:78%;--my:20px"><img src="img/objects/apple.webp" alt="" draggable="false" /></div>
     </footer>
   </main>
 

@@ -10,13 +10,14 @@
   const status = $("[data-pc-status]");
   const desk = card.parentElement;
 
+  /* Handwritings, picked so their letters are (nearly) the same size as Casual and sit at the
+     same height on a ruled line. scale evens out what's left; A / D are the font's own ascent /
+     descent (per 1px of font-size), measured once, used to rest every hand on the rule. */
   const FONTS = [
-    { name: "Caveat", label: "Casual", scale: 1 },
-    { name: "Homemade Apple", label: "Loopy", scale: 0.62 },
-    { name: "Reenie Beanie", label: "Scrawl", scale: 1.15 },
-    { name: "La Belle Aurore", label: "Cursive", scale: 0.78 },
-    { name: "Gochi Hand", label: "Marker", scale: 0.82 },
-    { name: "Special Elite", label: "Typewriter", scale: 0.7 },
+    { name: "Caveat",         label: "Casual",     scale: 1,     A: 0.96, D: 0.30 },
+    { name: "Homemade Apple", label: "Loopy",      scale: 0.66,  A: 1.30, D: 0.85 },
+    { name: "Reenie Beanie",  label: "Scrawl",     scale: 1.04,  A: 0.84, D: 0.30 },
+    { name: "Caveat Brush",   label: "Marker",     scale: 0.96,  A: 0.96, D: 0.30 },
   ];
   const INKS = [
     { c: "#1c2fb8", name: "Ballpoint blue" },
@@ -39,25 +40,6 @@
   const MIN_SHRINK = 0.75;         // as the card fills up, writing gets up to 25% smaller (the lines stay put)
   const state = { font: FONTS[0], ink: INKS[0].c, front: "greetings", shrink: 1 };
 
-  /* Same-size handwriting: every font draws its letters at a different size for the same
-     font-size, so measure each one (lowercase and capital height) and scale it to match Casual. */
-  const ctx = document.createElement("canvas").getContext("2d");
-  const metrics = (f) => {
-    if (f.m) return f.m;
-    ctx.font = `100px "${f.name}"`;
-    const x = ctx.measureText("x"), H = ctx.measureText("H"), m = ctx.measureText("Hxgy");
-    if (!x.actualBoundingBoxAscent) return null;
-    return { vis: x.actualBoundingBoxAscent * 0.6 + H.actualBoundingBoxAscent * 0.4,
-             A: m.fontBoundingBoxAscent / 100, D: m.fontBoundingBoxDescent / 100 };
-  };
-  function measureFonts() {
-    FONTS.forEach((f) => { f.m = null; f.m = metrics(f); });
-    const ref = FONTS[0].m;
-    if (!ref) return;
-    FONTS.forEach((f) => { if (f.m) f.scale = Math.min(1.25, Math.max(0.5, ref.vis / f.m.vis)); });
-    $$("[data-font] b", fontsBox).forEach((b, i) => (b.style.fontSize = `${(22 * FONTS[i].scale).toFixed(1)}px`));
-  }
-
   function apply() {
     const s = card.style;
     s.setProperty("--font", `"${state.font.name}"`);
@@ -71,8 +53,8 @@
      inside a line, so work out where it falls and move the writing so that every font's
      baseline sits the same distance above the rule. */
   const baselineIn = (L, fs) => {                  // baseline position inside a line of height L
-    const m = metrics(state.font) || { A: 0.8, D: 0.25 };
-    return L / 2 + ((m.A - m.D) * fs) / 2;
+    const f = state.font;
+    return L / 2 + ((f.A - f.D) * fs) / 2;
   };
   function seat() {
     const cs = getComputedStyle(text);
@@ -142,7 +124,7 @@
   let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(refit, 150); });
   if (document.fonts) {
     Promise.all(FONTS.map((f) => document.fonts.load(`30px "${f.name}"`))).catch(() => {})
-      .then(() => document.fonts.ready).then(() => { measureFonts(); refit(); });
+      .then(() => document.fonts.ready).then(refit);
   }
 
   /* font chips */
@@ -194,7 +176,7 @@
   function resetStamp() {
     if (stampURL) URL.revokeObjectURL(stampURL);
     stampURL = null;
-    stampImg.src = OBJ("stamp");
+    stampImg.removeAttribute("src");                 // back to the blank stamp
     stamp.classList.remove("has-photo");
     stampReset.hidden = true;
   }

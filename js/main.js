@@ -18,6 +18,38 @@
   };
   tick(); setInterval(tick, 30_000);
 
+  /* ---------- light / dark ----------
+     The theme is chosen before the page draws (a small script in index.html's <head>).
+     The switch flips it, remembers the choice, and the new look spreads out from the switch. */
+  const root = document.documentElement, toggle = $("[data-theme-toggle]");
+  const themeMeta = $('meta[name="theme-color"]');
+  const paintTheme = () => {
+    const dark = root.dataset.theme === "dark";
+    toggle.setAttribute("aria-pressed", dark);
+    toggle.title = dark ? "Light mode" : "Dark mode";
+    toggle.setAttribute("aria-label", toggle.title);
+    themeMeta && themeMeta.setAttribute("content", dark ? "#121211" : "#f6f5f1");
+  };
+  const setTheme = (t, remember) => {
+    const apply = () => { root.dataset.theme = t; paintTheme(); };
+    if (remember) try { localStorage.setItem("theme", t); } catch (_) {}
+    if (!document.startViewTransition || reducedMotion()) return apply();
+    const r = toggle.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+    const reach = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+    document.startViewTransition(apply).ready.then(() => {
+      root.animate({ clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${reach}px at ${x}px ${y}px)`] },
+        { duration: 650, easing: "cubic-bezier(.4, 0, .2, 1)", pseudoElement: "::view-transition-new(root)" });
+    });
+  };
+  paintTheme();
+  toggle.addEventListener("click", () => setTheme(root.dataset.theme === "dark" ? "light" : "dark", true));
+  // no choice made yet? follow the device when it switches
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (e) => {
+    let saved = null;
+    try { saved = localStorage.getItem("theme"); } catch (_) {}
+    if (!saved) setTheme(e.matches ? "dark" : "light", false);
+  });
+
   /* ---------- intro collage (index.html): drag the objects around with a mouse ----------
      On touch screens the objects stay put so the page still scrolls. */
   const intro = $("[data-intro]");
@@ -126,12 +158,42 @@
     if (btn && !btn.classList.contains("is-opening")) openProject(btn);
   });
 
-  // transform that puts the page (transform-origin top-left) exactly over the sheet in the folder
-  function onSheet(el, paper, lift = 0, grow = 1, turn = 0) {
+  /* The page's flight between the sheet in the folder and its full size, driven by springs
+     (sampled into keyframes so the browser plays it smoothly).
+     - move: carries the page from the folder to the middle, rising in an arc on the way
+     - grow: scales it up with a soft overshoot, so it lands with a little bounce */
+  function spring(zeta, omega) {               // damped spring from 0 to 1, starting at rest
+    const wd = omega * Math.sqrt(Math.max(1e-6, 1 - zeta * zeta));
+    return (t) => 1 - Math.exp(-zeta * omega * t) * (Math.cos(wd * t) + ((zeta * omega) / wd) * Math.sin(wd * t));
+  }
+  function sheetPose(el, paper) {               // where the page must sit (and how small) to cover the sheet
     const pr = paper.getBoundingClientRect(), to = el.getBoundingClientRect();
-    const w = pr.width * grow, h = pr.height * grow;
-    const x = pr.left - (w - pr.width) / 2, y = pr.top - (h - pr.height) / 2 - lift;
-    return `translate(${x - to.left}px, ${y - to.top}px) rotate(${turn}deg) scale(${w / to.width}, ${h / to.height})`;
+    return {
+      dx: pr.left + pr.width / 2 - (to.left + to.width / 2),
+      dy: pr.top + pr.height / 2 - (to.top + to.height / 2),
+      sx: pr.width / to.width, sy: pr.height / to.height,
+    };
+  }
+  const poseCss = (p, k) => {                   // k: 0 = on the sheet, 1 = full size
+    const { m, g, arc } = k;
+    const lift = arc * Math.sin(Math.PI * Math.min(1, Math.max(0, m)));
+    return `translate(${(p.dx * (1 - m)).toFixed(2)}px, ${(p.dy * (1 - m) - lift).toFixed(2)}px) ` +
+           `rotate(${(-2.5 * (1 - g)).toFixed(3)}deg) ` +
+           `scale(${(p.sx + (1 - p.sx) * g).toFixed(4)}, ${(p.sy + (1 - p.sy) * g).toFixed(4)})`;
+  };
+  const OUT = { move: spring(0.9, 8.5), grow: spring(0.66, 9), T: 1.2 };   // out of the folder: soft bounce
+  const IN = { move: spring(1, 13), grow: spring(1, 14), T: 0.6 };          // back in: no bounce
+  // keyframes from progress `from` ({m, g}, 1 = full size) towards 1 (out) or 0 (in)
+  function flight(p, dir, from = { m: dir > 0 ? 0 : 1, g: dir > 0 ? 0 : 1 }) {
+    const k = dir > 0 ? OUT : IN, arc = Math.min(60, innerHeight * 0.07);
+    const frames = [], dt = 1 / 60;
+    for (let t = 0; t <= k.T + 1e-9; t += dt) {
+      const end = t + dt > k.T, a = end ? 1 : k.move(t), b = end ? 1 : k.grow(t);
+      const goal = dir > 0 ? 1 : 0;
+      const m = from.m + (goal - from.m) * a, g = from.g + (goal - from.g) * b;
+      frames.push({ transform: poseCss(p, { m, g, arc }) });
+    }
+    return { frames, duration: k.T * 1000 };
   }
 
   function openProject(btn) {
@@ -143,49 +205,96 @@
       <p class="mono" style="color:var(--muted)">${esc(p.kind)} · ${esc(p.year)}</p>
       <h3>${esc(p.title)}</h3>
       <p>${esc(p.text)}</p>
-      <div class="project__imgs">${(p.images || []).map((src) => `<img src="${esc(src)}" alt="" loading="lazy">`).join("")}</div>`;
+      <div class="project__imgs">${(p.images || []).map((src) => `<img src="${esc(src)}" alt="">`).join("")}</div>`;
+    // images hold a 3:2 space until they load (so the page knows its size before it flies out), then take their own shape
+    $$(".project__imgs img", el).forEach((img) => {
+      const own = () => img.naturalWidth && (img.style.aspectRatio = `${img.naturalWidth} / ${img.naturalHeight}`);
+      img.complete ? own() : img.addEventListener("load", own, { once: true });
+    });
 
-    // 1. the folder flap drops and the top sheet rises out of it
+    // 1. the folder flap drops and the top sheet slides up out of it (CSS)
     btn.classList.add("is-opening");
     setTimeout(() => {
-      // 2. the sheet jumps out of the folder and grows to full size
+      // 2. the sheet leaps out in an arc, growing to full size and settling with a soft bounce
       Overlay.open(el, {
         onClose: () => btn.focus({ preventScroll: true }),
         beforeClose: () => tuckBack(el, paper, btn),
       });
-      const from = onSheet(el, paper), hop = onSheet(el, paper, paper.offsetHeight * 0.35, 1.12, -3);
+      if (reducedMotion()) { el.classList.remove("is-folded"); return; }
+      const { frames, duration } = flight(sheetPose(el, paper), 1);
       paper.style.visibility = "hidden";
-      el.animate(
-        [
-          { transform: from, borderRadius: "3px", easing: "cubic-bezier(.2,.7,.4,1)" },
-          { transform: hop, borderRadius: "3px", offset: 0.3, easing: "cubic-bezier(.3,1.35,.5,1)" },
-          { transform: "none" },
-        ],
-        { duration: reducedMotion() ? 1 : 820 }
-      ).finished.then(() => el.classList.remove("is-folded"));
-    }, reducedMotion() ? 0 : 420);
+      el.style.transformOrigin = "50% 50%";
+      const anim = el.animate(frames, { duration, easing: "linear" });
+      const timer = setTimeout(() => el.classList.remove("is-folded"), duration * 0.42);   // writing fades in as it lands
+      el._open = { anim, timer };
+    }, reducedMotion() ? 0 : 400);
   }
 
-  // reverse: the page shrinks, hops back over the folder and drops into it
+  // reverse: the page shrinks back down onto the sheet, then the sheet drops into the folder
   function tuckBack(el, paper, btn) {
     el.classList.add("is-folded");
     const done = () => {
       paper.style.visibility = "";
       requestAnimationFrame(() => btn.classList.remove("is-opening"));
     };
+    // closed before it finished landing? start the trip back from wherever the page is right now
+    let from;
+    if (el._open) {
+      const { anim, timer } = el._open;
+      clearTimeout(timer);
+      if (anim.playState === "running") {
+        const t = (anim.currentTime || 0) / 1000;
+        from = { m: OUT.move(t), g: OUT.grow(t) };
+      }
+      anim.cancel();
+      el._open = null;
+    }
     if (reducedMotion()) return done();
-    return el.animate(
-      [
-        { transform: "none", easing: "cubic-bezier(.5,0,.6,1)" },
-        { transform: onSheet(el, paper, paper.offsetHeight * 0.35, 1.12, -3), borderRadius: "3px", offset: 0.65, easing: "cubic-bezier(.5,0,.8,.6)" },
-        { transform: onSheet(el, paper), borderRadius: "3px" },
-      ],
-      { duration: 620, delay: 100, fill: "forwards" }
-    ).finished.then(done);
+    el.style.transformOrigin = "50% 50%";
+    const { frames, duration } = flight(sheetPose(el, paper), -1, from);   // measured with no animation applied
+    return el.animate(frames, { duration, delay: from ? 0 : 80, easing: "linear", fill: "both" }).finished.then(done);
   }
 
   /* credit the placeholder emoji only while some are still in use */
   addEventListener("DOMContentLoaded", () => { $("[data-credit]").hidden = !OBJ.placeholders; });
+
+  /* ---------- footer: floating objects you can pick up and move (kept inside the footer) ---------- */
+  $$(".footer__float").forEach((el) => {
+    const foot = el.closest(".footer");
+    let dx = 0, dy = 0, start = null, lastX = 0, tilt = 0;
+    el.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      start = { x: e.clientX, y: e.clientY, dx, dy };
+      lastX = e.clientX; tilt = 0;
+      el.setPointerCapture(e.pointerId);
+      el.classList.remove("is-settling");
+      el.classList.add("is-held");
+    });
+    el.addEventListener("pointermove", (e) => {
+      if (!start) return;
+      // keep it inside the footer
+      const f = foot.getBoundingClientRect(), r = el.getBoundingClientRect();
+      const baseL = r.left - dx, baseT = r.top - dy;
+      dx = Math.min(f.right - r.width - baseL, Math.max(f.left - baseL, start.dx + e.clientX - start.x));
+      dy = Math.min(f.bottom - r.height - baseT, Math.max(f.top + 16 - baseT, start.dy + e.clientY - start.y));
+      el.style.setProperty("--dx", `${dx}px`);
+      el.style.setProperty("--dy", `${dy}px`);
+      tilt = Math.max(-18, Math.min(18, tilt * 0.6 + (e.clientX - lastX) * 1.2));
+      lastX = e.clientX;
+      el.style.setProperty("--tilt", `${tilt.toFixed(1)}deg`);
+    });
+    const drop = () => {
+      if (!start) return;
+      start = null;
+      el.classList.remove("is-held");
+      el.classList.add("is-settling");
+      el.style.setProperty("--tilt", "0deg");
+      setTimeout(() => el.classList.remove("is-settling"), 400);
+    };
+    el.addEventListener("pointerup", drop);
+    el.addEventListener("pointercancel", drop);
+  });
 
   /* ---------- footer list ---------- */
   $("[data-links]").innerHTML = S.links

@@ -248,13 +248,12 @@
     async function putBack() {
       wrap.classList.add("is-leaving-album");
       if (f > 0) {
-        // turn the pages back, one after another, then close the cover
+        // shut it like a real book: everything on the left swings over in one go, the cover on top
         clearTimeout(timer);
-        const turned = f, gap = reducedMotion() ? 0 : Math.min(90, 500 / turned);
+        const turned = f;
         for (let l = turned - 1; l >= 0; l--) {
-          leaves[l].style.zIndex = 900 + l;
+          leaves[l].style.zIndex = 900 + (turned - l);
           leaves[l].classList.remove("is-flipped");
-          await new Promise((r) => setTimeout(r, gap));
         }
         f = 0;
         shift.classList.remove("is-ended");

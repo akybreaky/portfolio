@@ -18,20 +18,18 @@ window.SITE = {
     // (sparkles/pencil/camera are no longer used: the intro has its own pictures in img/intro/)
     sparkles: "",
     pencil:   "",
-    disc:     "",   // also used for "(2) listening" in the row below
+    disc:     "img/objects/disc.webp",   // also used for "(2) listening" in the row below
     camera:   "",
-    letter:   "",   // also used for "(4) write to me" in the row below
+    letter:   "img/objects/postcard.webp",   // also used for "(4) write to me" in the row below
     // the "Collecting Objects" row
-    folder:   "",
-    books:    "",
+    folder:   "img/objects/folder.webp",
+    books:    "img/objects/photos.webp",
     // postcard
-    stamp:    "",   // default stamp picture (visitors can swap in their own photo)
+    // (the stamp is img/objects/stamp.webp, a blank stamp visitors can fill with their own photo)
     postbox:  "",   // shown after a postcard is sent
     // the "hello!" postcard front
     cherries: "", star: "", mushroom: "", snail: "", strawberry: "", teacup: "",
-    // floating in the footer
-    clover:   "",
-    planet:   "",
+    // (the footer's floating objects are in index.html, pictures in img/objects/)
   },
 
   /* ---- Contact form -------------------------------------------------------
