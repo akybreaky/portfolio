@@ -89,22 +89,30 @@ button { font: inherit; color: inherit; cursor: pointer; }
    Hero
    ========================================================================== */
 .hero { padding: 130px var(--pad) 60px; min-height: 100vh; display: flex; flex-direction: column; justify-content: space-between; gap: 60px; }
-.hero__title {
-  margin: 0;
-  font-size: clamp(42px, 7.2vw, 124px);
-  font-weight: 500;
-  letter-spacing: -0.05em;
-  line-height: 1.0;
-  max-width: 15.5em;
+.hero__title { margin: 0; line-height: 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* the collage is an SVG in Figma's own coordinates (736 x 459), so it scales as one piece */
+.intro {
+  display: block; overflow: visible; color: var(--ink); font-weight: 400; letter-spacing: normal;
+  width: min(100%, 1320px, calc((100svh - 230px) * 1.6)); min-width: min(100%, 560px);
+  height: auto; margin-left: -1.2%;
 }
-.hero__title .w { display: inline-block; opacity: 0; transform: translateY(.4em); animation: rise .8s var(--ease) forwards; animation-delay: calc(var(--i) * 45ms); }
-.hero__title em { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spacing: -0.02em; }
-.hero__title .o {
-  display: inline-block; height: .92em; width: auto; vertical-align: -0.14em; margin: 0 .04em;
-  transform: rotate(var(--r, 0deg)); transition: transform .4s var(--spring); cursor: grab;
-  filter: drop-shadow(0 .06em .06em rgba(0,0,0,.12));
+.intro .it { fill: currentColor; pointer-events: none; transform-box: fill-box; opacity: 0; transform: translateY(14px); animation: rise .9s var(--ease) forwards; animation-delay: calc(var(--l) * 90ms + 60ms); }
+.io { cursor: grab; }
+.io.is-held { cursor: grabbing; }
+.io__in {
+  transform-box: fill-box; transform-origin: center;
+  opacity: 0; transform: scale(.4) rotate(-14deg);
+  animation: drop .75s var(--spring) forwards; animation-delay: calc(380ms + var(--d) * 32ms);
 }
-.hero__title .o:hover { transform: rotate(calc(var(--r, 0deg) * -2)) scale(1.18); }
+.io__in image { transition: transform .35s var(--spring), filter .35s; transform-box: fill-box; transform-origin: center; transform: rotate(var(--tilt, 0deg)); }
+@media (hover: hover) {
+  .io:hover .io__in image { transform: rotate(calc(var(--tilt, 0deg) - 4deg)) scale(1.08); }
+}
+.io.is-held .io__in image { transform: rotate(var(--tilt, 0deg)) scale(1.12); filter: drop-shadow(0 6px 5px rgba(0,0,0,.22)); transition: filter .35s, transform .12s; }
+@keyframes drop { to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .intro .it, .io__in { animation: none; opacity: 1; transform: none; } }
 @keyframes rise { to { opacity: 1; transform: none; } }
 
 .objects { display: grid; grid-template-columns: 220px 1fr; align-items: end; gap: 30px; }

@@ -3,21 +3,19 @@
    ========================================================================== */
 
 window.SITE = {
-  name: "Your Name",
-  role: "designer & maker",
+  name: "An-Khiem Le",
+  role: "CS student",
   city: "Your City",
   email: "hello@yourname.com",
 
-  // The big opening sentence. {name} and {role} are filled in for you,
-  // [key] inserts an object picture (see `objects` below), *word* is italic.
-  hero: "Hi! I'm {name} [sparkles] — a {role} who makes [pencil] things, collects [disc] albums, keeps [camera] *little* memories & loves getting [letter] mail.",
+  // The opening headline + collage is drawn in index.html (exported from Figma).
 
   /* ---- Objects: the cut-out pictures used around the site ----------------
      Drop your own PNGs (transparent background) into the img/objects/ folder
      and write the file path next to a slot, e.g.  disc: "img/objects/cd.png".
      Empty slots show a placeholder 3D emoji until you add yours. */
   objects: {
-    // in the opening sentence
+    // (sparkles/pencil/camera are no longer used: the intro has its own pictures in img/intro/)
     sparkles: "",
     pencil:   "",
     disc:     "",   // also used for "(2) listening" in the row below

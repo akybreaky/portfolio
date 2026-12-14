@@ -18,23 +18,54 @@
   };
   tick(); setInterval(tick, 30_000);
 
-  /* ---------- hero headline: words + inline objects ---------- */
-  const hero = S.hero.replace(/\{name\}/g, S.name).replace(/\{role\}/g, S.role);
-  const rot = [-8, 6, -4, 9, -6];
-  let i = 0, oi = 0;
-  $("[data-hero]").innerHTML = hero
-    .split(/(\[[^\]]+\]|\s+)/)
-    .filter((t) => t && !/^\s+$/.test(t))
-    .map((t) => {
-      const d = i++;
-      if (t.startsWith("[")) {
-        const key = t.slice(1, -1).trim();
-        return `<span class="w" style="--i:${d}"><img class="o" src="${esc(OBJ(key))}" alt="" style="--r:${rot[oi++ % rot.length]}deg"></span>`;
-      }
-      const html = esc(t).replace(/\*(.+?)\*/g, "<em>$1</em>");
-      return `<span class="w" style="--i:${d}">${html}</span>`;
-    })
-    .join(" ");
+  /* ---------- intro collage (index.html): drag the objects around with a mouse ----------
+     On touch screens the objects stay put so the page still scrolls. */
+  const intro = $("[data-intro]");
+  if (intro) {
+    const toSvg = (e) => {
+      const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(intro.getScreenCTM().inverse());
+      return { x: p.x, y: p.y };
+    };
+    $$(".io", intro).forEach((g) => {
+      const m = g.getAttribute("transform").match(/translate\(([-\d.]+) ([-\d.]+)\)(.*)/);
+      let x = +m[1], y = +m[2];
+      const rest = m[3];
+      const inner = $(".io__in", g);
+      let start = null, lastX = 0, tilt = 0, raf = 0;
+      const settle = () => {
+        tilt *= 0.82;
+        inner.style.setProperty("--tilt", `${tilt.toFixed(2)}deg`);
+        raf = Math.abs(tilt) > 0.1 ? requestAnimationFrame(settle) : 0;
+      };
+      g.addEventListener("pointerdown", (e) => {
+        if (e.pointerType === "touch" || e.button !== 0) return;
+        e.preventDefault();
+        const p = toSvg(e);
+        start = { px: p.x, py: p.y, x, y };
+        lastX = p.x;
+        g.setPointerCapture(e.pointerId);
+        g.classList.add("is-held");
+      });
+      g.addEventListener("pointermove", (e) => {
+        if (!start) return;
+        const p = toSvg(e);
+        x = start.x + p.x - start.px;
+        y = start.y + p.y - start.py;
+        g.setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)})${rest}`);
+        tilt = Math.max(-14, Math.min(14, tilt * 0.6 + (p.x - lastX) * 1.6));
+        lastX = p.x;
+        inner.style.setProperty("--tilt", `${tilt.toFixed(2)}deg`);
+      });
+      const drop = () => {
+        if (!start) return;
+        start = null;
+        g.classList.remove("is-held");
+        if (!raf) raf = requestAnimationFrame(settle);
+      };
+      g.addEventListener("pointerup", drop);
+      g.addEventListener("pointercancel", drop);
+    });
+  }
 
   /* ---------- overlay ----------
      Overlay.open(node, { onClose, beforeClose })
