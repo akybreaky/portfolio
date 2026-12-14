@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Portfolio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&family=Caveat:wght@400;600&family=Homemade+Apple&family=Reenie+Beanie&family=Gochi+Hand&family=Special+Elite&family=La+Belle+Aurore&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+  <!-- ===================== HEADER ===================== -->
+  <header class="topbar">
+    <a href="#top" class="topbar__name serif" data-site="name">Your Name</a>
+    <nav class="topbar__nav mono">
+      <a href="#work">(1) Work</a>
+      <a href="#listening">(2) Listening</a>
+      <a href="#albums">(3) Albums</a>
+      <a href="#postcard">(4) Postcard</a>
+    </nav>
+    <div class="topbar__status mono"><span class="dot"></span> <span data-clock></span></div>
+  </header>
+
+  <main id="top">
+
+    <!-- ===================== HERO ===================== -->
+    <section class="hero">
+      <h1 class="hero__title" data-hero></h1>
+
+      <div class="objects">
+        <p class="objects__label serif"><em>Collecting Objects</em><br><span class="mono">click one to look inside</span></p>
+        <div class="objects__row">
+          <a class="object" href="#work"      style="--r:-8deg;--x:0px;--y:-34px;--s:1.12"><span class="num">1</span><img alt="" data-obj="folder" /><span class="object__cap mono">work</span></a>
+          <a class="object" href="#listening" style="--r:10deg;--x:-10px;--y:26px;--s:.9"><span class="num">2</span><img alt="" data-obj="disc" /><span class="object__cap mono">listening</span></a>
+          <a class="object" href="#albums"    style="--r:-4deg;--x:14px;--y:-8px;--s:1.24"><span class="num">3</span><img alt="" data-obj="books" /><span class="object__cap mono">photo albums</span></a>
+          <a class="object" href="#postcard"  style="--r:7deg;--x:0px;--y:34px;--s:.98"><span class="num">4</span><img alt="" data-obj="letter" /><span class="object__cap mono">write to me</span></a>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== (1) WORK ===================== -->
+    <section id="work" class="section">
+      <div class="section__head">
+        <h2 class="section__title"><span class="paren">(1)</span> Work</h2>
+        <p class="section__note serif"><em>Selected projects, filed away.</em> Open a folder.</p>
+      </div>
+      <div class="folders" data-folders></div>
+    </section>
+
+    <!-- ===================== (2) LISTENING ===================== -->
+    <section id="listening" class="section cds">
+      <div class="section__head">
+        <h2 class="section__title"><span class="paren">(2)</span> On Repeat</h2>
+        <p class="section__note serif"><em>Albums that live in my head.</em> Drag, scroll or click a disc.</p>
+      </div>
+
+      <div class="cds__frame">
+        <aside class="cds__info">
+          <h3 class="cds__title serif" data-cd="title"></h3>
+          <dl class="cds__meta mono">
+            <div><dt>Artist</dt><dd data-cd="artist"></dd></div>
+            <div><dt>Year</dt><dd data-cd="year"></dd></div>
+            <div><dt>Fav track</dt><dd data-cd="track"></dd></div>
+          </dl>
+        </aside>
+
+        <div class="cds__stage" data-cd-stage tabindex="0" aria-label="Album carousel, use arrow keys">
+          <div class="cds__track" data-cd-track></div>
+        </div>
+
+        <div class="cds__review">
+          <div class="cds__stars" data-cd="stars"></div>
+          <p class="mono cds__by">My take</p>
+          <p class="cds__take serif" data-cd="take"></p>
+        </div>
+
+        <div class="cds__controls mono">
+          <button class="pill" data-cd-prev aria-label="Previous album">←</button>
+          <span data-cd="count"></span>
+          <button class="pill" data-cd-next aria-label="Next album">→</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== (3) PHOTO ALBUMS ===================== -->
+    <section id="albums" class="section shelf">
+      <div class="section__head">
+        <h2 class="section__title"><span class="paren">(3)</span> Photo Albums</h2>
+        <p class="section__note serif"><em>Little books of memories.</em> Pick one up, then open it.</p>
+      </div>
+
+      <div class="shelf__stage" data-shelf tabindex="0" aria-label="Photo albums, use arrow keys and Enter">
+        <div class="shelf__books" data-shelf-books></div>
+      </div>
+
+      <div class="shelf__caption">
+        <span class="mono shelf__cat" data-shelf="category"></span>
+        <div class="shelf__mid">
+          <h3 class="shelf__title" data-shelf="title"></h3>
+          <div class="shelf__ticks" data-shelf="ticks"></div>
+          <p class="mono shelf__hint" data-shelf="hint">Pick a book · scroll for more</p>
+        </div>
+        <span class="mono shelf__date" data-shelf="date"></span>
+      </div>
+    </section>
+
+    <!-- ===================== (4) POSTCARD ===================== -->
+    <section id="postcard" class="section pc">
+      <div class="section__head">
+        <h2 class="section__title"><span class="paren">(4)</span> Write Me a Postcard</h2>
+        <p class="section__note serif"><em>Questions, projects, or just hi.</em> I read every one.</p>
+      </div>
+
+      <div class="pc__layout">
+        <div class="pc__desk">
+          <div class="pc__card" data-pc-card>
+            <!-- BACK (writing side) -->
+            <form class="pc__face pc__back" data-pc-form novalidate>
+              <div class="pc__msg">
+                <textarea data-pc-text name="message" spellcheck="false" placeholder="Dear you,&#10;&#10;write your message here…" maxlength="1200" aria-label="Your message"></textarea>
+              </div>
+              <div class="pc__divider"></div>
+              <div class="pc__addr">
+                <div class="pc__stamp-row">
+                  <div class="pc__postmark" data-pc-postmark aria-hidden="true">
+                    <svg viewBox="0 0 160 100"><defs><path id="pmArc" d="M30,50 a28,28 0 1,1 56,0 a28,28 0 1,1 -56,0" /></defs>
+                      <circle cx="58" cy="50" r="34" fill="none" stroke="currentColor" stroke-width="2.5"/>
+                      <circle cx="58" cy="50" r="24" fill="none" stroke="currentColor" stroke-width="1.5"/>
+                      <text font-size="8.5" letter-spacing="1.5" fill="currentColor" font-family="JetBrains Mono"><textPath href="#pmArc" data-pc-pmtext>SENT WITH LOVE · AIR MAIL · </textPath></text>
+                      <text x="58" y="54" text-anchor="middle" font-size="9" fill="currentColor" font-family="JetBrains Mono" data-pc-date></text>
+                      <path d="M96 34 q8 -6 16 0 t16 0 t16 0 t16 0 M96 46 q8 -6 16 0 t16 0 t16 0 t16 0 M96 58 q8 -6 16 0 t16 0 t16 0 t16 0 M96 70 q8 -6 16 0 t16 0 t16 0 t16 0" fill="none" stroke="currentColor" stroke-width="2.5"/>
+                    </svg>
+                  </div>
+                  <label class="pc__stamp" title="Add your own photo as the stamp">
+                    <input type="file" accept="image/*" data-pc-stamp-file hidden />
+                    <span class="pc__stamp-art" data-pc-stamp><img alt="" data-obj="stamp" data-pc-stamp-img /><span class="mono pc__stamp-val">0.55</span></span>
+                    <span class="pc__stamp-tip mono">+ your photo</span>
+                  </label>
+                </div>
+                <div class="pc__lines">
+                  <label class="pc__line"><span class="mono">To</span><span class="pc__ink pc__to" data-site="name">Your Name</span></label>
+                  <label class="pc__line"><span class="mono">From</span><input class="pc__ink" data-pc-name name="name" autocomplete="name" placeholder="your name" maxlength="60" /></label>
+                  <label class="pc__line"><span class="mono">Reply to</span><input class="pc__ink" data-pc-email name="email" type="email" autocomplete="email" placeholder="you@email.com" maxlength="120" required /></label>
+                  <div class="pc__line pc__line--empty"></div>
+                </div>
+              </div>
+            </form>
+            <!-- FRONT (picture side) -->
+            <div class="pc__face pc__front" data-pc-front></div>
+          </div>
+          <p class="pc__status mono" data-pc-status role="status"></p>
+        </div>
+
+        <!-- Controls -->
+        <div class="pc__panel">
+          <div class="pc__group">
+            <p class="pc__label mono">Handwriting</p>
+            <div class="pc__fonts" data-pc-fonts></div>
+          </div>
+          <div class="pc__group">
+            <p class="pc__label mono">Ink</p>
+            <div class="pc__inks" data-pc-inks></div>
+          </div>
+          <div class="pc__group">
+            <p class="pc__label mono">Stamp</p>
+            <div class="pc__stamp-btns">
+              <button class="pill" type="button" data-pc-stamp-add>Use my photo</button>
+              <button class="pill" type="button" data-pc-stamp-reset hidden>Reset</button>
+            </div>
+          </div>
+          <div class="pc__group">
+            <p class="pc__label mono">Front of card</p>
+            <div class="pc__fronts" data-pc-fronts></div>
+          </div>
+          <div class="pc__actions">
+            <button class="pill" type="button" data-pc-flip>↻ Flip card</button>
+            <button class="pill pill--solid" type="button" data-pc-send>Send postcard ✉</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== FOOTER / CONTACT LIST ===================== -->
+    <footer class="footer">
+      <ol class="footer__list" data-links></ol>
+      <div class="footer__bottom mono">
+        <span>© <span data-year></span> <span data-site="name">Your Name</span></span>
+        <span data-credit hidden>Placeholder objects: Microsoft Fluent Emoji (MIT)</span>
+        <a href="#top">Back to top ↑</a>
+      </div>
+      <img class="footer__float f1" alt="" data-obj="clover" />
+      <img class="footer__float f2" alt="" data-obj="planet" />
+    </footer>
+  </main>
+
+  <!-- Overlays -->
+  <div class="overlay" data-overlay hidden>
+    <button class="overlay__close pill" data-overlay-close aria-label="Close">Close ✕</button>
+    <div class="overlay__body" data-overlay-body></div>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/main.js"></script>
+  <script src="js/cds.js"></script>
+  <script src="js/books.js"></script>
+  <script src="js/postcard.js"></script>
+</body>
+</html>
