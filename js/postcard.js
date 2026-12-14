@@ -1,6 +1,7 @@
 /* (4) Postcard contact form */
 (() => {
   const S = window.SITE;
+  const fontsBox = $("[data-pc-fonts]");
   const card = $("[data-pc-card]");
   const form = $("[data-pc-form]");
   const text = $("[data-pc-text]");
@@ -34,32 +35,58 @@
     },
   };
 
-  const BASE = 30;                 // handwriting size (px on an 820px-wide card)
+  const BASE = 30;                 // handwriting size (px on an 820px-wide card), for Casual
   const MIN_SHRINK = 0.75;         // as the card fills up, writing gets up to 25% smaller (the lines stay put)
   const state = { font: FONTS[0], ink: INKS[0].c, front: "greetings", shrink: 1 };
+
+  /* Same-size handwriting: every font draws its letters at a different size for the same
+     font-size, so measure each one (lowercase and capital height) and scale it to match Casual. */
+  const ctx = document.createElement("canvas").getContext("2d");
+  const metrics = (f) => {
+    if (f.m) return f.m;
+    ctx.font = `100px "${f.name}"`;
+    const x = ctx.measureText("x"), H = ctx.measureText("H"), m = ctx.measureText("Hxgy");
+    if (!x.actualBoundingBoxAscent) return null;
+    return { vis: x.actualBoundingBoxAscent * 0.6 + H.actualBoundingBoxAscent * 0.4,
+             A: m.fontBoundingBoxAscent / 100, D: m.fontBoundingBoxDescent / 100 };
+  };
+  function measureFonts() {
+    FONTS.forEach((f) => { f.m = null; f.m = metrics(f); });
+    const ref = FONTS[0].m;
+    if (!ref) return;
+    FONTS.forEach((f) => { if (f.m) f.scale = Math.min(1.25, Math.max(0.5, ref.vis / f.m.vis)); });
+    $$("[data-font] b", fontsBox).forEach((b, i) => (b.style.fontSize = `${(22 * FONTS[i].scale).toFixed(1)}px`));
+  }
 
   function apply() {
     const s = card.style;
     s.setProperty("--font", `"${state.font.name}"`);
     s.setProperty("--fs", (BASE * state.font.scale * state.shrink).toFixed(2));
+    s.setProperty("--fa", (BASE * state.font.scale * 0.92).toFixed(2));   // address lines: same hand, a touch smaller
     s.setProperty("--inkc", state.ink);
     seat();
   }
 
   /* Every font keeps the same ruled lines. Fonts put their baseline at different heights
-     inside a line, so measure it and nudge the text so it sits on the rules. */
-  const ctx = document.createElement("canvas").getContext("2d");
+     inside a line, so work out where it falls and move the writing so that every font's
+     baseline sits the same distance above the rule. */
+  const baselineIn = (L, fs) => {                  // baseline position inside a line of height L
+    const m = metrics(state.font) || { A: 0.8, D: 0.25 };
+    return L / 2 + ((m.A - m.D) * fs) / 2;
+  };
   function seat() {
     const cs = getComputedStyle(text);
     const fs = parseFloat(cs.fontSize), L = parseFloat(cs.lineHeight);
-    if (!fs || !L) return;
-    ctx.font = `${fs}px "${state.font.name}"`;
-    const m = ctx.measureText("Hxgy");
-    const A = m.fontBoundingBoxAscent ?? fs * 0.8, D = m.fontBoundingBoxDescent ?? fs * 0.25;
-    const baseline = L / 2 + (A - D) / 2;          // where the baseline falls inside each line
-    const rule = baseline + fs * (state.font.drop ?? 0.1);
-    // the rules never move; nudge the writing down so each baseline lands just above one
-    text.style.setProperty("--text-y", `${Math.max(0, L - 1 - rule).toFixed(2)}px`);
+    if (fs && L) {
+      const want = L - 1 - L * 0.1;                 // just above the rule, same gap for every font
+      text.style.setProperty("--text-y", `${Math.max(0, want - baselineIn(L, fs)).toFixed(2)}px`);
+    }
+    // address lines (To / From / Reply to): fixed height, writing sits just above the line
+    const ink = $(".pc__ink", card), H = ink && ink.offsetHeight;
+    if (H) {
+      const fa = parseFloat(getComputedStyle(ink).fontSize);
+      card.style.setProperty("--ink-y", `${(H - 1 - H * 0.12 - baselineIn(H, fa)).toFixed(2)}px`);
+    }
   }
 
   /* ---------- keep the writing inside the card ---------- */
@@ -113,12 +140,14 @@
     full();
   }
   let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(refit, 150); });
-  if (document.fonts) document.fonts.ready.then(refit);
+  if (document.fonts) {
+    Promise.all(FONTS.map((f) => document.fonts.load(`30px "${f.name}"`))).catch(() => {})
+      .then(() => document.fonts.ready).then(() => { measureFonts(); refit(); });
+  }
 
   /* font chips */
-  const fontsBox = $("[data-pc-fonts]");
   fontsBox.innerHTML = FONTS.map((f, i) =>
-    `<button type="button" class="font-chip" data-font="${i}" aria-pressed="${i === 0}"><b style="font-family:'${f.name}';font-size:${Math.round(22 * f.scale ** 0.6)}px">Hello</b><span>${f.label}</span></button>`).join("");
+    `<button type="button" class="font-chip" data-font="${i}" aria-pressed="${i === 0}"><b style="font-family:'${f.name}';font-size:${(22 * f.scale).toFixed(1)}px">Hello</b><span>${f.label}</span></button>`).join("");
   fontsBox.addEventListener("click", (e) => {
     const b = e.target.closest("[data-font]");
     if (!b) return;

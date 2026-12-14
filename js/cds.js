@@ -61,7 +61,8 @@
     });
   };
 
-  /* ---- layout: one straight 3D line, lower-left (far) → upper-right (near) ---- */
+  /* ---- layout: discs sit on a curve (like part of a ring seen from above), the ones to
+     the sides turned toward the middle; the whole ring tilts lower-left → upper-right ---- */
   const TILT = "rotateZ(-14deg) rotateY(-26deg) rotateX(24deg)";
   let pos = 0, target = 0, active = -1, raf = 0;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -71,22 +72,32 @@
 
   // the selected disc can be grabbed and tilted; g eases toward gt
   const g = { x: 0, y: 0, z: 0, rx: 0, ry: 0 }, gt = { ...g };
+  // lean: while the row moves, every disc tips toward the way it's going, then settles
+  let lean = 0, leanT = 0;
 
   function layout() {
     const D = size();
     discs.forEach((el, i) => {
       const d = i - pos, ad = Math.abs(d);
-      const x = d * D * 1.2, y = -d * D * 0.26, z = d * D * 0.55;
+      // position on the arc: further out = further back, and turned more toward the middle
+      const th = Math.sign(d) * Math.min(ad, 3.2) * 0.52;              // radians round the ring
+      const R = D * 2.3;
+      const x = Math.sin(th) * R * 1.08;
+      const z = -(1 - Math.cos(th)) * R * 1.15 + d * D * 0.18;
+      const y = -d * D * 0.2 + (1 - Math.cos(th)) * D * 0.22;
+      // side discs face inward (the left ones less: the base tilt already turns them away)
+      const turn = (th * 180 / Math.PI) * (d < 0 ? 0.55 : 0.95);
       const s = SIDE_SCALE + (ACTIVE_SCALE - SIDE_SCALE) * Math.max(0, 1 - ad);   // selected disc is bigger
       const held = i === active ? g : null;
+      const tip = `rotateY(${(turn + lean).toFixed(2)}deg) rotateZ(${(-lean * 0.25).toFixed(2)}deg)`;
       el.style.transform = held
-        ? `translate3d(${x + held.x}px, ${y + held.y}px, ${z + held.z}px) rotateX(${held.rx}deg) rotateY(${held.ry}deg) ${TILT} scale(${s})`
-        : `translate3d(${x}px, ${y}px, ${z}px) ${TILT} scale(${s})`;
+        ? `translate3d(${x + held.x}px, ${y + held.y}px, ${z + held.z}px) ${tip} rotateX(${held.rx}deg) rotateY(${held.ry}deg) ${TILT} scale(${s})`
+        : `translate3d(${x}px, ${y}px, ${z}px) ${tip} ${TILT} scale(${s})`;
       // light: slides across as discs move, and follows the tilt when you hold one
       // (small tilts, big reaction in the light, like a real disc)
-      const tilt = held ? held.ry * 5 - held.rx * 3.5 : 0;
-      el.style.setProperty("--ang", `${(d * 38 + tilt).toFixed(1)}deg`);
-      el.style.setProperty("--gx", `${(50 - d * 18 + (held ? held.ry * 2.8 + held.rx * 1.2 : 0)).toFixed(1)}%`);
+      const tilt = (held ? held.ry * 5 - held.rx * 3.5 : 0) + lean * 3;
+      el.style.setProperty("--ang", `${(d * 38 + turn * 1.2 + tilt).toFixed(1)}deg`);
+      el.style.setProperty("--gx", `${(50 - d * 18 + lean * 1.6 + (held ? held.ry * 2.8 + held.rx * 1.2 : 0)).toFixed(1)}%`);
       el.style.setProperty("--shine", (1 + (held ? (Math.abs(held.rx) + Math.abs(held.ry)) / 35 : 0)).toFixed(3));
       // discs to the sides fade out gradually instead of vanishing
       const o = ad < 0.6 ? 1 : Math.max(0, 1 - (ad - 0.6) * 0.36);
@@ -102,15 +113,23 @@
   /* moving between albums: an eased glide (slow start, slow finish) so the row shifts smoothly */
   const easeInOut = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(2 - 2 * k, 3) / 2);
   const easeOut = (k) => 1 - Math.pow(1 - k, 3);
-  let tween = null;
+  let tween = null, lastT = 0, lastPos = 0;
   function loop(now) {
     if (tween) {
       const k = Math.min(1, (now - tween.t0) / tween.dur);
       pos = tween.from + (tween.to - tween.from) * tween.ease(k);
       if (k >= 1) { pos = tween.to; tween = null; }
     }
+    // lean toward where we're heading (selecting right → discs tip right), springing back after
+    const dt = Math.min(0.05, (now - (lastT || now)) / 1000) || 0.016;
+    const vel = lastT ? (pos - lastPos) / dt : 0;
+    lastT = now; lastPos = pos;
+    leanT = reducedMotion() ? 0 : clamp(vel * 11, -18, 18);
+    lean += (leanT - lean) * Math.min(1, dt * 9);
+    if (Math.abs(lean) < 0.05 && !leanT) lean = 0;
     layout();
-    raf = tween || dragging ? requestAnimationFrame(loop) : 0;
+    raf = tween || dragging || lean ? requestAnimationFrame(loop) : 0;
+    if (!raf) lastT = 0;
   }
   const kick = () => { if (!raf) raf = requestAnimationFrame(loop); };
   function go(i, ease = easeInOut) {

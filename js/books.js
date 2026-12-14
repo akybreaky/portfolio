@@ -147,8 +147,10 @@
       k += ps.length; one = !one;
     }
     pages.push({ cls: "page", html: `<div class="page__text">the end ♡<small>more soon</small></div>` });
-    if (pages.length % 2 === 0) pages.push({ cls: "page", html: "" });
-    pages.push({ cls: "album__inside", html: "" }, { cls: `album__cover album__cover--back st-${b.style}`, html: "" });
+    // faces pair up front/back on each leaf: the inside back cover must start a leaf so the
+    // back cover ends up on the other side of it
+    if (pages.length % 2 === 1) pages.push({ cls: "page", html: "" });
+    pages.push({ cls: "album__inside", html: "" }, { cls: `album__cover album__cover--back st-${b.style}`, html: `<p class="cover__back">${esc(b.title)} · ${esc(b.date)}</p>` });
     let n = 0;
     return pages.map((p, i) => {
       const num = p.cls === "page" && p.html ? `<span class="page__num">${String(++n).padStart(2, "0")}</span>` : "";
