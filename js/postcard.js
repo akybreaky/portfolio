@@ -27,9 +27,9 @@
     { c: "#6b3fa0", name: "Purple" },
     { c: "#7b7b78", name: "Pencil" },
   ];
-  // card fronts: each picture (3:2) fills the whole card
+  // card fronts: each picture fills the whole card. Phones have a vertical card, so they get the vertical (-tall) one
   const FRONTS = Object.fromEntries(["blue", "cream", "lace"].map((k) => [k, () =>
-    `<div class="front front--pic"><img src="img/fronts/${k}.webp" alt="" draggable="false"></div>`]));
+    `<div class="front front--pic"><picture><source media="(max-width: 560px)" srcset="img/fronts/${k}-tall.webp"><img src="img/fronts/${k}.webp" alt="" draggable="false"></picture></div>`]));
 
   const BASE = 30;                 // handwriting size (px on an 820px-wide card), for Casual
   const MIN_SHRINK = 0.75;         // as the card fills up, writing gets up to 25% smaller (the lines stay put)
