@@ -27,8 +27,6 @@ window.SITE = {
     // postcard
     // (the stamp is img/objects/stamp.webp, a blank stamp visitors can fill with their own photo)
     postbox:  "",   // shown after a postcard is sent
-    // the "hello!" postcard front
-    cherries: "", star: "", mushroom: "", snail: "", strawberry: "", teacup: "",
     // (the footer's floating objects are in index.html, pictures in img/objects/)
   },
 

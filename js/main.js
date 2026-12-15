@@ -54,6 +54,10 @@
      On touch screens the objects stay put so the page still scrolls. */
   const intro = $("[data-intro]");
   if (intro) {
+    // phones get a taller crop: the rows are restacked in CSS (see .intro in style.css)
+    const narrow = matchMedia("(max-width: 600px)");
+    const crop = () => intro.setAttribute("viewBox", narrow.matches ? "24 22 524 498" : "0 0 736 459");
+    crop(); narrow.addEventListener("change", crop);
     const toSvg = (e) => {
       const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(intro.getScreenCTM().inverse());
       return { x: p.x, y: p.y };
@@ -298,6 +302,6 @@
 
   /* ---------- footer list ---------- */
   $("[data-links]").innerHTML = S.links
-    .map((l) => `<li><a href="${esc(l.href)}" ${/^https?:/.test(l.href) ? 'target="_blank" rel="noopener"' : ""}><span class="big">${esc(l.label)}</span><span class="mono">${esc(l.value)}</span></a></li>`)
+    .map((l) => `<li><a href="${esc(l.href)}" ${/^https?:/.test(l.href) ? 'target="_blank" rel="noopener"' : ""}><span class="big">${esc(l.label)}</span><span class="mono">${esc(l.value).replace(/(\/)/g, "$1<wbr>").replace(/@/g, "<wbr>@")}</span></a></li>`)
     .join("");
 })();

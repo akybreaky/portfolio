@@ -27,18 +27,19 @@
     { c: "#6b3fa0", name: "Purple" },
     { c: "#7b7b78", name: "Pencil" },
   ];
-  const FRONTS = {
-    greetings: () => `<div class="front front--greetings"><div class="sun"></div><div class="hills"></div><h4><small>greetings from</small>the<br>internet</h4></div>`,
-    photo: () => `<div class="front front--photo"><img src="https://picsum.photos/seed/postcardfront/1200/800" alt=""><p>wish you were here</p></div>`,
-    objects: () => {
-      const objs = [["cherries", 6, 10, -12], ["star", 74, 8, 14], ["mushroom", 80, 62, -8], ["snail", 8, 64, 10], ["strawberry", 44, 4, 6], ["teacup", 42, 72, -6]];
-      return `<div class="front front--objects">${objs.map(([k, x, y, r]) => `<img src="${esc(OBJ(k))}" alt="" style="left:${x}%;top:${y}%;transform:rotate(${r}deg)">`).join("")}<h4>hello!</h4></div>`;
-    },
+  // card fronts: each picture fills the whole card
+  // [picture, which part to keep in view when the card crops it (x% y%)]
+  const FRONT_PICS = {
+    hills:   ["img/fronts/hills.webp", "50% 62%"],
+    peak:    ["img/fronts/peak.webp", "45% 50%"],
+    valley:  ["img/fronts/valley.webp", "50% 50%"],
   };
+  const FRONTS = Object.fromEntries(Object.entries(FRONT_PICS).map(([k, [src, focus]]) => [k, () =>
+    `<div class="front front--pic"><img src="${src}" alt="" draggable="false" style="object-position:${focus}"></div>`]));
 
   const BASE = 30;                 // handwriting size (px on an 820px-wide card), for Casual
   const MIN_SHRINK = 0.75;         // as the card fills up, writing gets up to 25% smaller (the lines stay put)
-  const state = { font: FONTS[0], ink: INKS[0].c, front: "greetings", shrink: 1 };
+  const state = { font: FONTS[0], ink: INKS[0].c, front: "hills", shrink: 1 };
 
   function apply() {
     const s = card.style;

@@ -48,14 +48,35 @@
     cap("title").textContent = b.title;
     cap("category").textContent = b.category;
     cap("date").textContent = `${b.date} · ${b.photos.length} photos`;
-    cap("hint").textContent = open >= 0 && (hover < 0 || hover === open) ? "Click it again to pick it up" : "Pick a book · scroll for more";
+    const touch = matchMedia("(hover: none)").matches;
+    cap("hint").textContent = open >= 0 && (hover < 0 || hover === open)
+      ? (touch ? "Tap it again to pick it up" : "Click it again to pick it up")
+      : (touch ? "Tap a book · swipe or use the arrows" : "Pick a book · scroll for more");
     ticks.forEach((t, n) => t.classList.toggle("on", n === i));
   }
   function select(i) {
     open = i;
     slots.forEach((s, n) => s.classList.toggle("is-open", n === i));
     caption();
+    recenter();
   }
+  // When the open book makes the row wider than the stage (phones), slide the row so that
+  // book sits in the middle, but never further than it takes to bring an end of the row into view.
+  // Widths come from the same numbers the CSS uses, so this is right before the transition ends.
+  function recenter() {
+    const cs = getComputedStyle(row);
+    const bk = parseFloat(cs.getPropertyValue("--bk")) || 1, gap = parseFloat(cs.columnGap) || 0;
+    const w = books.map((b, n) => (n === open ? depth(b) * bk + 10 + 100 : b.thick * bk));
+    const total = w.reduce((a, x) => a + x, 0) + gap * (books.length - 1);
+    const over = Math.max(0, total - shelf.clientWidth + 32);
+    let shift = 0;
+    if (open >= 0 && over > 0) {
+      const mid = w.slice(0, open).reduce((a, x) => a + x + gap, 0) + w[open] / 2;
+      shift = Math.max(-over / 2, Math.min(over / 2, total / 2 - mid));
+    }
+    row.style.setProperty("--shift", `${shift.toFixed(1)}px`);
+  }
+  addEventListener("resize", recenter);
 
   row.addEventListener("click", (e) => {
     const s = e.target.closest(".bslot");
@@ -72,6 +93,7 @@
   row.addEventListener("pointerleave", () => { hover = -1; caption(); });
 
   const step = (dir) => select(Math.max(0, Math.min(books.length - 1, (open < 0 ? (dir > 0 ? -1 : books.length) : open) + dir)));
+  $$("[data-shelf-step]").forEach((btn) => btn.addEventListener("click", () => { if (!busy) step(+btn.dataset.shelfStep); }));
   shelf.addEventListener("keydown", (e) => {
     if (e.key === "ArrowRight") { e.preventDefault(); step(1); }
     if (e.key === "ArrowLeft") { e.preventDefault(); step(-1); }
@@ -166,8 +188,11 @@
 
     // page size: same proportions as the book's cover; the album opens to a two-page spread
     const ratio = b.tall / depth(b);
-    const narrow = innerWidth < 720;
-    const pw = Math.floor(Math.min(narrow ? innerWidth * 0.46 : innerWidth * 0.4, (innerHeight * 0.74) / ratio, 440));
+    // phones show one page at a time, so a page can take most of the screen width
+    const solo = innerWidth < 720;
+    const pw = Math.floor(solo
+      ? Math.min(innerWidth * 0.8, (innerHeight * 0.64) / ratio, 440)
+      : Math.min(innerWidth * 0.4, (innerHeight * 0.74) / ratio, 440));
     const ph = Math.round(pw * ratio);
 
     // pair the faces into leaves that turn over the spine
@@ -176,13 +201,13 @@
     for (let l = 0; l < faces.length; l += 2) leavesHtml += `<div class="leaf">${faces[l]}${faces[l + 1]}</div>`;
 
     const wrap = document.createElement("div");
-    wrap.className = "album-stage";
+    wrap.className = solo ? "album-stage is-solo" : "album-stage";
     wrap.dataset.dismiss = "";
     wrap.innerHTML = `
       <div class="album-shift is-closed">
         <div class="album" style="${colors(b)};--pw:${pw}px;--ph:${ph}px;width:${pw * 2}px;height:${ph}px">${leavesHtml}</div>
       </div>
-      <p class="mono album__hint">Click the cover to open it</p>
+      <p class="mono album__hint">${solo ? "Tap the cover to open it" : "Click the cover to open it"}</p>
       <div class="album__nav">
         <button class="pill" data-a="prev" aria-label="Previous page">←</button>
         <span class="mono" data-a="count"></span>
@@ -193,28 +218,53 @@
     wrap.classList.add("is-arriving");
 
     // f = how many leaves have been turned over (0 = closed, n = showing the back cover)
-    let f = 0, timer = 0;
+    // side = which page of the spread a phone is showing
+    let f = 0, timer = 0, side = "right";
     function render(moving) {
       leaves.forEach((leaf, l) => {
         leaf.classList.toggle("is-flipped", l < f);
         leaf.style.zIndex = l === moving ? 999 : l < f ? l + 1 : 2 * n - l;
       });
-      shift.classList.toggle("is-closed", f === 0);
-      shift.classList.toggle("is-ended", f === n);
+      const showLeft = f === n || (solo && f > 0 && side === "left");
+      shift.classList.toggle("is-closed", solo ? !showLeft : f === 0);
+      shift.classList.toggle("is-ended", showLeft && (solo || f === n));
       $("[data-a=count]", wrap).textContent = f === 0 ? "cover" : f === n ? "back" : `${f} / ${n - 1}`;
       $("[data-a=prev]", wrap).disabled = f === 0;
       $("[data-a=next]", wrap).disabled = f === n;
-      if (f > 0) hint.textContent = "Click a page or use ← → to flip";
+      if (f > 0) hint.textContent = solo ? "Tap or swipe to turn the page" : "Click a page or use ← → to flip";
       clearTimeout(timer);
       if (moving != null) timer = setTimeout(() => render(), 1000);   // after the turn, restack
     }
     const ready = () => !wrap.classList.contains("is-arriving") && !wrap.classList.contains("is-leaving-album");
-    const next = () => { if (ready() && f < n) { f++; render(f - 1); } };
-    const prev = () => { if (ready() && f > 0) { f--; render(f); } };
+    // on phones, "next" first slides from the left page to the right one, then turns the leaf
+    const next = () => {
+      if (!ready()) return;
+      if (solo && f > 0 && f < n && side === "left") { side = "right"; render(); return; }
+      if (f < n) { f++; side = f === 1 ? "right" : "left"; render(f - 1); }
+    };
+    const prev = () => {
+      if (!ready()) return;
+      if (solo && f > 1 && f < n && side === "right") { side = "left"; render(); return; }
+      if (f > 0) { f--; side = "right"; render(f); }
+    };
     albumEl.addEventListener("click", (e) => {
       const leaf = e.target.closest(".leaf");
-      if (leaf) leaves.indexOf(leaf) < f ? prev() : next();
+      if (!leaf) return;
+      if (solo) e.clientX < innerWidth * 0.3 ? prev() : next();
+      else leaves.indexOf(leaf) < f ? prev() : next();
     });
+    if (solo) {
+      let tx = null;
+      wrap.addEventListener("touchstart", (e) => (tx = e.touches[0].clientX), { passive: true });
+      wrap.addEventListener("touchend", (e) => {
+        if (tx == null) return;
+        const dx = e.changedTouches[0].clientX - tx;
+        tx = null;
+        if (Math.abs(dx) < 40) return;
+        e.preventDefault();                      // a swipe is not also a tap
+        dx < 0 ? next() : prev();
+      });
+    }
     $(".album__nav", wrap).addEventListener("click", (e) => {
       const a = e.target.closest("[data-a]")?.dataset.a;
       if (a === "next") next();
@@ -255,7 +305,7 @@
           leaves[l].style.zIndex = 900 + (turned - l);
           leaves[l].classList.remove("is-flipped");
         }
-        f = 0;
+        f = 0; side = "right";
         shift.classList.remove("is-ended");
         shift.classList.add("is-closed");
         await new Promise((r) => setTimeout(r, reducedMotion() ? 0 : 1000));
