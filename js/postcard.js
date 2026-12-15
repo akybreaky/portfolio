@@ -227,6 +227,24 @@
     if (!res.ok || !reply.success) throw new Error(reply.message || `error ${res.status}`);
   }
 
+  /* A picture of the card, kept on the site so the email can link to it (see worker.js).
+     If that doesn't work out, the postcard is sent without it. */
+  async function keepPicture(message) {
+    try {
+      const jpeg = await window.postcardPicture({
+        message, to: S.name, name: nameIn.value.trim(), email: emailIn.value.trim(),
+        font: state.font, shrink: state.shrink, ink: state.ink, front: state.front,
+        photo: stampURL, date: $("[data-pc-date]").textContent,
+      });
+      const res = await fetch("/postcards", { method: "POST", headers: { "Content-Type": "image/jpeg" }, body: jpeg, signal: AbortSignal.timeout(8000) });
+      return res.ok ? (await res.json()).url : null;
+    } catch { return null; }
+  }
+  async function deliverWithPicture(payload) {
+    const url = S.postcardKey && await keepPicture(payload.message);
+    return deliver(url ? { ...payload, picture: url } : payload);
+  }
+
   /* ---------- keeping spam out ----------
      1. hCaptcha: an invisible robot check, run when Send is pressed. Web3Forms verifies the result on its side.
      2. a few postcards a day from one browser
@@ -312,7 +330,7 @@
     if (r.top < 60 || r.bottom > innerHeight) desk.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "center" });
     const sent = sentScreen();                       // set up (unseen) while the stamp lands, so nothing has to load mid-move
     try {
-      await Promise.all([boxPic.decode().catch(() => {}), deliver(payload), new Promise((r) => setTimeout(r, wasFlipped ? 1100 : 700))]);
+      await Promise.all([boxPic.decode().catch(() => {}), deliverWithPicture(payload), new Promise((r) => setTimeout(r, wasFlipped ? 1100 : 700))]);
       say("");
       if (S.postcardKey) rememberSent();
       post(sent);

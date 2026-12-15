@@ -4,7 +4,6 @@
 
 window.SITE = {
   name: "An-Khiem Le",
-  role: "CS student",
   city: "Montreal, QC",
   timeZone: "America/Toronto",   // Montreal's time zone: the clock in the top bar shows the time there, wherever the visitor is
   email: "ankhiemle02@gmail.com",

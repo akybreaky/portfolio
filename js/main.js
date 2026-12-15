@@ -6,7 +6,7 @@
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   window.$ = $; window.$$ = $$; window.esc = esc;
 
-  document.title = `${S.name} — ${S.role}`;
+  document.title = S.name;
   $$("[data-site=name]").forEach((el) => (el.textContent = S.name));
   $$("[data-obj]").forEach((img) => (img.src = OBJ(img.dataset.obj)));
   $$("[data-year]").forEach((el) => (el.textContent = new Date().getFullYear()));
