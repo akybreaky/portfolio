@@ -47,20 +47,86 @@ window.SITE = {
   ],
 
   /* ---- (1) Work: each folder is a project --------------------------------
-     skin: felt-blue | leather | marble | plastic | wood | felt-grey | shell-red | puffer */
+     tint: the hint of colour in the frosted glass. Everything else is optional:
+     kind, year, text, tools: [...], points: [...], links: [{ label, href }], images: [{ src, alt, w, h }], videos: [...],
+     sections: [{ title, items: [{ name, role, when, place, points: [...] }] }]  (used by Work experience) */
   projects: [
-    { title: "Project One",   kind: "Brand identity", year: "2025", skin: "felt-blue",  face: "happy",
-      text: "A short paragraph about the project: the brief, what you did, and what came out of it.",
-      images: ["https://picsum.photos/seed/p1a/900/600", "https://picsum.photos/seed/p1b/900/600"] },
-    { title: "Project Two",   kind: "Web design",     year: "2025", skin: "leather",
-      text: "What was the problem, what was your role, what would you do differently?",
-      images: ["https://picsum.photos/seed/p2a/900/600"] },
-    { title: "Project Three", kind: "Editorial",      year: "2024", skin: "marble",
-      text: "Describe the project in two or three sentences.",
-      images: ["https://picsum.photos/seed/p3a/900/600", "https://picsum.photos/seed/p3b/900/600"] },
-    { title: "Project Four",  kind: "Product",        year: "2024", skin: "plastic",
-      text: "Describe the project in two or three sentences.",
-      images: ["https://picsum.photos/seed/p4a/900/600"] },
+    { title: "Work experience", kind: "Internships", tint: "#ec8fa0",
+      sections: [
+        { title: "Internships", items: [
+          { name: "Ericsson", role: "Full Stack Developer Intern", when: "Sept. 2026 – Dec. 2026", place: "Montreal, QC", points: [
+            "Ran performance KPI testing for a Kubernetes-based microservices platform, using Apache JMeter to measure response times across 20+ search and dataview scenarios.",
+            "Built an automated KPI test pipeline in Bash and Python, from environment checks and JMeter runs to Excel/CSV reports with pass/fail verdicts.",
+            "Automated root-cause analysis by matching each request's correlation ID to its backend logs through the OpenSearch API, so the team can trace slow or failed requests.",
+          ] },
+          { name: "UKG", role: "AI Software Developer Intern", when: "May 2026 – Sept. 2026", place: "Montreal, QC", points: [
+            "Maintained a backend agentic RAG application, optimizing retrieval pipelines, caching and model orchestration to improve response times and reduce compute costs.",
+            "Engineered RAG pipelines in Python with LangChain and Google Vertex AI to improve document query relevance and search quality.",
+            "Automated the ingestion of internal files on Google Cloud Platform, chunking and embedding documents into MongoDB with MySQL-backed metadata.",
+          ] },
+          { name: "Pratt & Whitney Canada", role: "Data Engineer & Business Analyst Intern", when: "Jan. 2026 – Apr. 2026", place: "Longueuil, QC", points: [
+            "Collected, cleaned and processed large-scale datasets using SQL Server, Azure Databricks, SAP and PySpark.",
+            "Migrated legacy SQL-based backend workflows to PySpark, improving processing efficiency and scalability.",
+            "Developed interactive Power BI dashboards to track key project KPIs for business stakeholders.",
+          ] },
+          { name: "Desjardins", role: "Backend Software Developer Intern", when: "Sept. 2025 – Dec. 2025", place: "Montreal, QC", points: [
+            "Implemented and enhanced RESTful API endpoints in Java and Spring Boot, improving data consistency and reliability across distributed backend services.",
+            "Built and maintained unit and integration tests with JUnit and Mockito, and validated APIs using Postman and Swagger.",
+            "Containerized backend services with Docker and automated CI/CD workflows using GitHub Actions.",
+          ] },
+        ] },
+        { title: "Extracurricular & leadership", items: [
+          { name: "Software Engineering & Computer Science Society (SCS)", role: "Director of Marketing", when: "Apr. 2026 – Present", place: "Montreal, QC", points: [
+            "Developed and established the overall brand identity of SCS, including visual style, tone and messaging.",
+            "Designed and produced short-form videos, social media graphics and digital campaigns.",
+          ] },
+          { name: "MPC Hacks", role: "Organizer", when: "May 2026 – Present", place: "Montreal, QC", points: [
+            "Designed and produced short-form videos, social media graphics and digital campaigns.",
+            "Coordinated social media content to promote the hackathon, engaging with followers and working with the team to increase visibility.",
+          ] },
+        ] },
+      ] },
+    { title: "EightEye", year: "Oct. 2026", tint: "#6fb1dc",
+      text: "Turn recycled lenses into custom 3D-printed glasses. EightEye is a mobile web app that measures a recycled eyeglass lens from a photo and generates a 3D-printable frame that fits it, even when the left and right lenses have different shapes. Built for the CodeML hackathon, as our answer to the OptiFrame challenge from Santé Numérique Sans Frontières.",
+      tools: ["Python", "OpenCV", "FastAPI", "React", "TypeScript", "Three.js"],
+      points: [
+        "Take a photo of each lens next to a bank card. The card gives the app a known size to measure from.",
+        "An OpenCV pipeline finds the card, corrects the perspective and traces the outline of the lens.",
+        "Shapely and Trimesh build a custom frame around the exact shape of each lens.",
+        "A FastAPI backend and a React frontend handle the measurements, the interactive 3D preview and the STL file for printing.",
+        "Every frame is checked before printing: one solid piece, no gaps in the mesh, and printable.",
+      ],
+      note: "Made with Pamela Daniel, Victor Bruson and Quinton Shannon.",
+      images: [{ src: "img/work/eighteye.webp", alt: "EightEye's start screen: Give your lenses a new frame", w: 456, h: 704 }],
+      links: [
+        { label: "GitHub", href: "https://github.com/VictorBruson/CodeMLEightEye" },
+        { label: "Demo video", href: "https://www.youtube.com/watch?v=NqhWV81mBPg" },
+        { label: "Devpost", href: "https://devpost.com/software/eighteye-s5tnwm" },
+      ] },
+    { title: "This portfolio", year: "Dec. 2026", tint: "#8cbf5a",
+      text: "The site you're looking at: a small collection of objects to pick up, open and play with, instead of a page to scroll past.",
+      tools: ["HTML", "CSS", "JavaScript", "Figma"],
+      points: [
+        "Plain HTML, CSS and JavaScript, with no framework.",
+        "Folders, CDs, photo albums and a postcard you can write and send.",
+        "An ID card on a lanyard that swings, stretches and flips.",
+        "Light and dark mode, and layouts for phones and large screens.",
+      ],
+      links: [{ label: "GitHub", href: "https://github.com/akybreaky/portfolio" }] },
+    { title: "Video editing", kind: "Videos", tint: "#f2a05c",
+      text: "Short-form videos and edits, including promotional work for MPC Hacks. All made in Adobe After Effects.",
+      tools: ["Adobe After Effects"],
+      /* one line per clip, shown in this order. Change title freely, and add note: "..." for a line under it. Put the files in the "videos" folder:
+         { src: "videos/my-clip.mp4", poster: "videos/my-clip.webp", title: "My clip", note: "what it was for", w: 1080, h: 1920 },
+         poster = the still shown before it plays. w and h = the video's size. */
+      videos: [
+        { src: "videos/intro.mp4", poster: "videos/intro.webp", title: "Intro", w: 1920, h: 800 },
+        { src: "videos/pinkpantheress.mp4", poster: "videos/pinkpantheress.webp", title: "PinkPantheress", w: 1920, h: 1080 },
+        { src: "videos/computer-crash.mp4", poster: "videos/computer-crash.webp", title: "ILLIT", w: 1440, h: 1080 },
+        { src: "videos/mpc-hacks.mp4", poster: "videos/mpc-hacks.webp", title: "MPC Hacks", w: 1080, h: 1080 },
+        { src: "videos/hanni.mp4", poster: "videos/hanni.webp", title: "Hanni", w: 480, h: 480 },
+        { src: "videos/piano.mp4", poster: "videos/piano.webp", title: "Honeybee", w: 1440, h: 1080 },
+      ] },
   ],
 
   /* ---- (2) Listening: CDs -------------------------------------------------

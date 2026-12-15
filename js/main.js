@@ -139,21 +139,17 @@
   addEventListener("keydown", (e) => { if (e.key === "Escape") Overlay.close(); });
 
   /* ---------- (1) folders ---------- */
-  const faces = {
-    happy: `<svg viewBox="0 0 60 40"><circle cx="18" cy="12" r="5" fill="#fff"/><circle cx="42" cy="12" r="5" fill="#fff"/><circle cx="19" cy="13" r="3" fill="#111"/><circle cx="43" cy="13" r="3" fill="#111"/><path d="M20 28 q10 9 20 0" stroke="#111" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`,
-    sleepy: `<svg viewBox="0 0 60 40"><path d="M10 14 h14 M36 14 h14" stroke="#111" stroke-width="3" stroke-linecap="round"/><path d="M14 15 q3 3 7 0 M40 15 q3 3 7 0" stroke="#111" stroke-width="2" fill="none"/><path d="M24 30 h12" stroke="#111" stroke-width="3" stroke-linecap="round"/></svg>`,
-  };
   $("[data-folders]").innerHTML = S.projects
     .map((p, n) => `
-      <button class="folder skin-${p.skin}" data-project="${n}" aria-label="Open ${esc(p.title)}">
+      <button class="folder" style="--c:${esc(p.tint)}" data-project="${n}" aria-label="Open ${esc(p.title)}">
         <div class="folder__art">
           <div class="folder__tab"></div>
           <div class="folder__back"></div>
-          <div class="folder__paper folder__paper--a"></div>
           <div class="folder__paper folder__paper--b"></div>
-          <div class="folder__front">${p.face ? `<div class="folder__face">${faces[p.face]}</div>` : ""}</div>
+          <div class="folder__paper folder__paper--a"></div>
+          <div class="folder__front"></div>
         </div>
-        <div class="folder__meta"><strong>${esc(p.title)}</strong><span class="mono">${esc(p.kind)}<br>${esc(p.year)}</span></div>
+        <div class="folder__meta"><strong>${esc(p.title)}</strong><span class="mono">${[p.kind, p.year].filter(Boolean).map(esc).join("<br>")}</span></div>
       </button>`)
     .join("");
 
@@ -200,22 +196,51 @@
     return { frames, duration: k.T * 1000 };
   }
 
+  const pointList = (points) => (points ? `<ul class="project__points">${points.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : "");
+
+  const videoClip = (v) => {
+    const w = v.w || 1920, h = v.h || 1080;
+    return `
+      <figure class="clip" style="--r:${(w / h).toFixed(4)}">
+        <video src="${esc(v.src)}"${v.poster ? ` poster="${esc(v.poster)}"` : ""} width="${w}" height="${h}" controls playsinline preload="metadata" aria-label="${esc(v.title || "Video")}"></video>
+        ${v.title || v.note ? `<figcaption><strong>${esc(v.title || "")}</strong>${v.note ? `<em>${esc(v.note)}</em>` : ""}</figcaption>` : ""}
+      </figure>`;
+  };
+  // one thing plays at a time: starting a clip stops the other clips and the song preview
+  document.addEventListener("play", (e) => {
+    if (e.target.tagName !== "VIDEO") return;
+    $$(".clip video").forEach((v) => v !== e.target && v.pause());
+    dispatchEvent(new Event("clip:play"));
+  }, true);
+
   function openProject(btn) {
     const p = S.projects[+btn.dataset.project];
     const paper = $(".folder__paper--a", btn);
     const el = document.createElement("article");
-    el.className = "project is-folded";
+    el.className = `project is-folded${p.images ? " project--pics" : ""}`;
     el.innerHTML = `
-      <p class="mono" style="color:var(--muted)">${esc(p.kind)} · ${esc(p.year)}</p>
+      ${p.sections ? "" : `<p class="mono" style="color:var(--muted)">${[p.kind, p.year].filter(Boolean).map(esc).join(" · ")}</p>`}
       <h3>${esc(p.title)}</h3>
-      <p>${esc(p.text)}</p>
-      <div class="project__imgs">${(p.images || []).map((src) => `<img src="${esc(src)}" alt="">`).join("")}</div>`;
-    // images hold a 3:2 space until they load (so the page knows its size before it flies out), then take their own shape
-    $$(".project__imgs img", el).forEach((img) => {
-      const own = () => img.naturalWidth && (img.style.aspectRatio = `${img.naturalWidth} / ${img.naturalHeight}`);
-      img.complete ? own() : img.addEventListener("load", own, { once: true });
-    });
-
+      ${p.text ? `<p>${esc(p.text)}</p>` : ""}
+      ${p.tools ? `<ul class="project__tools mono">${p.tools.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}
+      ${pointList(p.points)}
+      ${(p.sections || []).map((s) => `
+        <section class="project__section">
+          <h4 class="mono">${esc(s.title)}</h4>
+          ${s.items.map((it) => `
+            <div class="job">
+              <div class="job__head">
+                <strong>${esc(it.name)}</strong>
+                <em>${esc(it.role)}</em>
+                <span class="mono">${esc(it.when)}<br>${esc(it.place)}</span>
+              </div>
+              ${pointList(it.points)}
+            </div>`).join("")}
+        </section>`).join("")}
+      ${p.videos ? (p.videos.length ? `<div class="project__videos">${p.videos.map(videoClip).join("")}</div>` : `<p class="project__note">Clips coming soon.</p>`) : ""}
+      ${p.note ? `<p class="project__note">${esc(p.note)}</p>` : ""}
+      ${p.links ? `<div class="project__links">${p.links.map((l) => `<a class="pill" href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)} ↗</a>`).join("")}</div>` : ""}
+      ${p.images ? `<div class="project__imgs">${p.images.map((im) => `<img src="${esc(im.src)}" alt="${esc(im.alt)}" width="${im.w}" height="${im.h}">`).join("")}</div>` : ""}`;
     // 1. the folder flap drops and the top sheet slides up out of it (CSS)
     btn.classList.add("is-opening");
     setTimeout(() => {

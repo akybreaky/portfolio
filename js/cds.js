@@ -163,6 +163,7 @@
   };
   const sync = () => setPlaying(!audio.paused);
   audio.addEventListener("play", sync);
+  addEventListener("clip:play", () => audio.pause());   // a video started in the Work folders
   audio.addEventListener("pause", sync);
   audio.addEventListener("timeupdate", paint);
   audio.addEventListener("loadedmetadata", paint);
