@@ -787,6 +787,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .ink { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--chip); background: var(--c); box-shadow: 0 0 0 1px var(--hair); transition: transform .2s var(--spring); }
 .ink:hover { transform: scale(1.12); }
 .ink[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--ink); }
+.pc__legal { margin: 12px 0 0; font-size: 11px; line-height: 1.4; color: var(--muted); }
 .pc__fronts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .front-chip { border: 1px solid var(--hair); border-radius: 6px; padding: 0; aspect-ratio: 3/2; overflow: hidden; position: relative; background: var(--chip); container-type: inline-size; }
 .front-chip[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--accent); border-color: var(--accent); }

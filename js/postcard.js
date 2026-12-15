@@ -27,19 +27,13 @@
     { c: "#6b3fa0", name: "Purple" },
     { c: "#7b7b78", name: "Pencil" },
   ];
-  // card fronts: each picture fills the whole card
-  // [picture, which part to keep in view when the card crops it (x% y%)]
-  const FRONT_PICS = {
-    hills:   ["img/fronts/hills.webp", "50% 62%"],
-    peak:    ["img/fronts/peak.webp", "45% 50%"],
-    valley:  ["img/fronts/valley.webp", "50% 50%"],
-  };
-  const FRONTS = Object.fromEntries(Object.entries(FRONT_PICS).map(([k, [src, focus]]) => [k, () =>
-    `<div class="front front--pic"><img src="${src}" alt="" draggable="false" style="object-position:${focus}"></div>`]));
+  // card fronts: each picture (3:2) fills the whole card
+  const FRONTS = Object.fromEntries(["blue", "cream", "lace"].map((k) => [k, () =>
+    `<div class="front front--pic"><img src="img/fronts/${k}.webp" alt="" draggable="false"></div>`]));
 
   const BASE = 30;                 // handwriting size (px on an 820px-wide card), for Casual
   const MIN_SHRINK = 0.75;         // as the card fills up, writing gets up to 25% smaller (the lines stay put)
-  const state = { font: FONTS[0], ink: INKS[0].c, front: "hills", shrink: 1 };
+  const state = { font: FONTS[0], ink: INKS[0].c, front: "blue", shrink: 1 };
 
   function apply() {
     const s = card.style;
@@ -219,18 +213,59 @@
   function say(msg, err) { status.textContent = msg; status.classList.toggle("err", !!err); }
 
   async function deliver(payload) {
-    if (!S.postcardEndpoint) {
+    if (!S.postcardKey) {
       const body = `${payload.message}\n\n— ${payload.name || "someone"} (${payload.email})`;
       location.href = `mailto:${S.email}?subject=${encodeURIComponent("A postcard from your website")}&body=${encodeURIComponent(body)}`;
       return;
     }
-    const res = await fetch(S.postcardEndpoint, {
+    const res = await fetch("https://api.web3forms.com/submit", {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify(payload),
     });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const reply = await res.json().catch(() => ({}));
+    if (!res.ok || !reply.success) throw new Error(reply.message || `error ${res.status}`);
   }
+
+  /* ---------- keeping spam out ----------
+     1. hCaptcha: an invisible robot check, run when Send is pressed. Web3Forms verifies the result on its side.
+     2. a few postcards a day from one browser
+     3. no link-stuffed messages */
+  const PER_DAY = 3, MAX_LINKS = 2;
+  const CAPTCHA_SITE = "50b2fe65-b00b-4b9e-ad62-3ba471098be2";   // Web3Forms' shared site key for free plans
+  let captcha = null;
+  function loadCaptcha() {
+    captcha ||= new Promise((ok, no) => {
+      window.onPostcardCaptcha = () => {
+        const spot = document.body.appendChild(document.createElement("div"));
+        ok(window.hcaptcha.render(spot, { sitekey: CAPTCHA_SITE, size: "invisible" }));
+      };
+      const js = document.createElement("script");
+      js.src = "https://js.hcaptcha.com/1/api.js?render=explicit&recaptchacompat=off&onload=onPostcardCaptcha";
+      js.onerror = () => { captcha = null; js.remove(); no(new Error("the robot check couldn't load")); };
+      document.head.appendChild(js);
+    });
+    return captcha;
+  }
+  async function provedHuman() {
+    const id = await loadCaptcha();
+    try {
+      return (await window.hcaptcha.execute(id, { async: true })).response;
+    } catch (why) {
+      throw new Error(why === "challenge-closed" ? "the robot check was closed" : "the robot check didn't finish");
+    } finally {
+      window.hcaptcha.reset(id);
+    }
+  }
+  if (S.postcardKey) {
+    $("[data-pc-legal]").hidden = false;
+    $("#postcard").addEventListener("focusin", () => loadCaptcha().catch(() => {}), { once: true });   // ready by the time they're done writing
+  }
+
+  const recentlySent = () => {
+    try { return JSON.parse(localStorage.getItem("postcards") || "[]").filter((t) => Date.now() - t < 864e5); } catch { return []; }
+  };
+  const rememberSent = () => { try { localStorage.setItem("postcards", JSON.stringify([...recentlySent(), Date.now()])); } catch {} };
 
   sendBtn.addEventListener("click", async () => {
     const message = text.value.trim();
@@ -242,12 +277,27 @@
     card.classList.remove("is-flipped");
     if (!message) { say("Your postcard is blank! Write a little something first.", true); text.focus(); return; }
     if (!emailOk) { say("Add your email on the “Reply to” line so I can write back.", true); emailIn.focus(); return; }
-    say("Stamping…");
+    if (S.postcardKey && recentlySent().length >= PER_DAY) { say(`That's ${PER_DAY} postcards today! The mailbox opens again tomorrow.`, true); return; }
+    if ((message.match(/https?:\/\/|\b(?<!\/)www\./gi) || []).length > MAX_LINKS) { say(`That's a lot of links. Keep it to ${MAX_LINKS} and try again.`, true); return; }
     sendBtn.disabled = true;
 
+    let human;
+    if (S.postcardKey) {
+      say("One quick check…");
+      try { human = await provedHuman(); } catch (err) {
+        sendBtn.disabled = false;
+        say(`Not sent: ${err.message}. Try again, or email ${S.email}.`, true);
+        return;
+      }
+    }
+    say("Stamping…");
+
     const payload = {
-      _subject: `Postcard from ${nameIn.value.trim() || email}`,
-      name: nameIn.value.trim(),
+      access_key: S.postcardKey,
+      "h-captcha-response": human,
+      subject: `Postcard from ${nameIn.value.trim() || email}`,
+      from_name: "Your portfolio",
+      name: nameIn.value.trim() || "(no name)",
       email,
       message,
       handwriting: state.font.name,
@@ -264,6 +314,7 @@
     try {
       await Promise.all([boxPic.decode().catch(() => {}), deliver(payload), new Promise((r) => setTimeout(r, wasFlipped ? 1100 : 700))]);
       say("");
+      if (S.postcardKey) rememberSent();
       post(sent);
     } catch (err) {
       sent.remove();

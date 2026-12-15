@@ -34,10 +34,13 @@ window.SITE = {
   },
 
   /* ---- Contact form -------------------------------------------------------
-     Postcards are sent through Formspree (free): make a form at formspree.io,
-     then paste its endpoint below, e.g. "https://formspree.io/f/abcdwxyz".
+     Postcards reach your inbox through Web3Forms (free, 250 a month):
+     1. get an access key at web3forms.com with your email, and paste it below
+        (it only lets people send TO you, so it can be public);
+     2. at app.web3forms.com, open the form and turn on hCaptcha, so anything that
+        skipped the robot check is refused.
      Left empty, "Send" opens the visitor's email app with the postcard text. */
-  postcardEndpoint: "",
+  postcardKey: "fa5fc7c6-37d9-4910-beb5-d6024da83795",
 
   links: [
     { label: "Email",     value: "ankhiemle02@gmail.com",       href: "mailto:ankhiemle02@gmail.com" },
