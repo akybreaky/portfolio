@@ -227,32 +227,88 @@
     if (!res.ok || !reply.success) throw new Error(reply.message || `error ${res.status}`);
   }
 
-  /* A picture of the card, kept on the site so the email can link to it (see worker.js).
-     If that doesn't work out, the postcard is sent without it. */
-  async function keepPicture(message) {
+  // a picture of the card, front and back. If it can't be made, the postcard goes without it
+  const takePicture = (message) => window.postcardPicture({
+    message, to: S.name, name: nameIn.value.trim(), email: emailIn.value.trim(),
+    font: state.font, shrink: state.shrink, ink: state.ink, front: state.front,
+    photo: stampURL, date: $("[data-pc-date]").textContent,
+  }).catch(() => null);
+
+  /* The usual way: the site emails the postcard itself, with the picture attached (see worker.js). */
+  async function sendDirect(payload, token, jpeg) {
+    const form = new FormData();
+    for (const k of ["name", "email", "message"]) form.append(k, k === "name" ? nameIn.value.trim() : payload[k]);
+    form.append("token", token);
+    if (jpeg) form.append("picture", jpeg, "postcard.jpg");
+    const res = await fetch("/postcards", { method: "POST", body: form, signal: AbortSignal.timeout(20000) });
+    if (!res.ok || !(await res.json()).sent) throw new Error(`error ${res.status}`);
+  }
+
+  /* The backup: Web3Forms. It can't attach files, so the picture is kept on the site and linked. */
+  async function keepPicture(jpeg) {
+    if (!jpeg) return null;
     try {
-      const jpeg = await window.postcardPicture({
-        message, to: S.name, name: nameIn.value.trim(), email: emailIn.value.trim(),
-        font: state.font, shrink: state.shrink, ink: state.ink, front: state.front,
-        photo: stampURL, date: $("[data-pc-date]").textContent,
-      });
       const res = await fetch("/postcards", { method: "POST", headers: { "Content-Type": "image/jpeg" }, body: jpeg, signal: AbortSignal.timeout(8000) });
       return res.ok ? (await res.json()).url : null;
     } catch { return null; }
   }
-  async function deliverWithPicture(payload) {
-    const url = S.postcardKey && await keepPicture(payload.message);
-    return deliver(url ? { ...payload, picture: url } : payload);
+  async function deliverPostcard(payload, pass) {
+    if (!pass.turnstile && !pass.hcaptcha) return deliver(payload);      // no keys: the visitor's email app
+    const jpeg = await takePicture(payload.message);
+    if (pass.turnstile) {
+      try { return await sendDirect(payload, pass.turnstile, jpeg); } catch (err) {
+        if (!S.postcardKey) throw err;
+        console.warn("postcard: using the backup", err.message);
+        pass = { hcaptcha: await provedHuman() };
+      }
+    }
+    const url = await keepPicture(jpeg);
+    return deliver({ ...payload, access_key: S.postcardKey, "h-captcha-response": pass.hcaptcha, ...(url && { picture: url }) });
   }
 
   /* ---------- keeping spam out ----------
-     1. hCaptcha: an invisible robot check, run when Send is pressed. Web3Forms verifies the result on its side.
+     1. Cloudflare Turnstile: a robot check, run when Send is pressed, usually unseen. worker.js verifies the result.
+        (The backup has its own: hCaptcha, verified by Web3Forms.)
      2. a few postcards a day from one browser
      3. no link-stuffed messages */
   const PER_DAY = 3, MAX_LINKS = 2;
+  let turnstileReady = null, answer = null;
+  function loadTurnstile() {
+    turnstileReady ||= new Promise((ok, no) => {
+      window.onPostcardTurnstile = () => ok(window.turnstile.render("[data-pc-check]", {
+        sitekey: S.turnstileKey, execution: "execute", appearance: "interaction-only",
+        retry: "never", "refresh-expired": "never", "response-field": false,
+        callback: (token) => answer?.ok(token),
+        "error-callback": (code) => { answer?.no(new Error(`robot check error ${code}`)); return true; },
+        "timeout-callback": () => answer?.no(new Error("the robot check timed out")),
+        "unsupported-callback": () => answer?.no(new Error("the robot check isn't supported here")),
+        "before-interactive-callback": () => {
+          answer?.wait();
+          say("One quick check: tick the box below.");
+          $("[data-pc-check]").scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "center" });   // on phones Send is far below it
+        },
+        "after-interactive-callback": () => say("One quick check…"),
+      }));
+      const js = document.createElement("script");
+      js.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onPostcardTurnstile";
+      js.onerror = () => { turnstileReady = null; js.remove(); no(new Error("the robot check couldn't load")); };
+      document.head.appendChild(js);
+    });
+    return turnstileReady;
+  }
+  function turnstileToken() {
+    return new Promise((ok, no) => {
+      let timer = setTimeout(() => no(new Error("the robot check didn't answer")), 12000);
+      const end = (fn) => (v) => { clearTimeout(timer); answer = null; fn(v); };
+      answer = { ok: end(ok), no: end(no), wait: () => { clearTimeout(timer); timer = setTimeout(() => no(new Error("the robot check wasn't finished")), 120000); } };
+      loadTurnstile().then((id) => { window.turnstile.reset(id); window.turnstile.execute(id); }).catch(answer.no);
+    });
+  }
+
   const CAPTCHA_SITE = "50b2fe65-b00b-4b9e-ad62-3ba471098be2";   // Web3Forms' shared site key for free plans
   let captcha = null;
   function loadCaptcha() {
+    $("[data-pc-legal]").hidden = false;             // hCaptcha asks for this note wherever it's used unseen
     captcha ||= new Promise((ok, no) => {
       window.onPostcardCaptcha = () => {
         const spot = document.body.appendChild(document.createElement("div"));
@@ -275,10 +331,15 @@
       window.hcaptcha.reset(id);
     }
   }
-  if (S.postcardKey) {
-    $("[data-pc-legal]").hidden = false;
-    $("#postcard").addEventListener("focusin", () => loadCaptcha().catch(() => {}), { once: true });   // ready by the time they're done writing
+  // which check this visitor passed: Turnstile, or the backup's if Turnstile can't run
+  async function checkVisitor() {
+    if (S.turnstileKey) {
+      try { return { turnstile: await turnstileToken() }; } catch (err) { if (!S.postcardKey) throw err; }
+    }
+    return S.postcardKey ? { hcaptcha: await provedHuman() } : {};
   }
+  const online = !!(S.turnstileKey || S.postcardKey);
+  if (online) $("#postcard").addEventListener("focusin", () => (S.turnstileKey ? loadTurnstile() : loadCaptcha()).catch(() => {}), { once: true });   // ready by the time they're done writing
 
   const recentlySent = () => {
     try { return JSON.parse(localStorage.getItem("postcards") || "[]").filter((t) => Date.now() - t < 864e5); } catch { return []; }
@@ -295,14 +356,14 @@
     card.classList.remove("is-flipped");
     if (!message) { say("Your postcard is blank! Write a little something first.", true); text.focus(); return; }
     if (!emailOk) { say("Add your email on the “Reply to” line so I can write back.", true); emailIn.focus(); return; }
-    if (S.postcardKey && recentlySent().length >= PER_DAY) { say(`That's ${PER_DAY} postcards today! The mailbox opens again tomorrow.`, true); return; }
+    if (online && recentlySent().length >= PER_DAY) { say(`That's ${PER_DAY} postcards today! The mailbox opens again tomorrow.`, true); return; }
     if ((message.match(/https?:\/\/|\b(?<!\/)www\./gi) || []).length > MAX_LINKS) { say(`That's a lot of links. Keep it to ${MAX_LINKS} and try again.`, true); return; }
     sendBtn.disabled = true;
 
-    let human;
-    if (S.postcardKey) {
+    let pass = {};
+    if (online) {
       say("One quick check…");
-      try { human = await provedHuman(); } catch (err) {
+      try { pass = await checkVisitor(); } catch (err) {
         sendBtn.disabled = false;
         say(`Not sent: ${err.message}. Try again, or email ${S.email}.`, true);
         return;
@@ -311,8 +372,6 @@
     say("Stamping…");
 
     const payload = {
-      access_key: S.postcardKey,
-      "h-captcha-response": human,
       subject: `Postcard from ${nameIn.value.trim() || email}`,
       from_name: "Your portfolio",
       name: nameIn.value.trim() || "(no name)",
@@ -330,9 +389,9 @@
     if (r.top < 60 || r.bottom > innerHeight) desk.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "center" });
     const sent = sentScreen();                       // set up (unseen) while the stamp lands, so nothing has to load mid-move
     try {
-      await Promise.all([boxPic.decode().catch(() => {}), deliverWithPicture(payload), new Promise((r) => setTimeout(r, wasFlipped ? 1100 : 700))]);
+      await Promise.all([boxPic.decode().catch(() => {}), deliverPostcard(payload, pass), new Promise((r) => setTimeout(r, wasFlipped ? 1100 : 700))]);
       say("");
-      if (S.postcardKey) rememberSent();
+      if (online) rememberSent();
       post(sent);
     } catch (err) {
       sent.remove();

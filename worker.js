@@ -1,6 +1,6 @@
 /* Runs on Cloudflare, only for the addresses listed under run_worker_first in wrangler.jsonc:
    /videos/*      sends videos in parts
-   /postcards     keeps the picture of a postcard and hands back its link */
+   /postcards     emails a postcard, with its picture attached */
 export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url);
@@ -9,10 +9,13 @@ export default {
   },
 };
 
-/* ---------- postcard pictures ----------
-   POST /postcards           a JPEG from the postcard form -> { url }
-   GET  /postcards/<id>.jpg  the picture. The id can't be guessed: only whoever has the link can see it. */
-const MAX_BYTES = 400 * 1024, PER_DAY = 50;   // limits, so nobody can fill up the storage
+/* ---------- postcards ----------
+   POST /postcards  (a form)  checks the visitor isn't a robot, then emails the postcard -> { sent: true }
+   POST /postcards  (a JPEG)  backup, for when that email can't be sent: keeps the picture -> { url }
+   GET  /postcards/<id>.jpg   a kept picture. The id can't be guessed: only whoever has the link can see it.
+   Needs the secret TURNSTILE_SECRET (Cloudflare > portfolio > Settings > Variables and Secrets). */
+const MAX_BYTES = 400 * 1024, PER_DAY = 50;   // limits, so nobody can flood the inbox or the storage
+const FROM = "postcard@ankhiemle.com", TO = "ankhiemle02@gmail.com";   // TO has to be a verified address in Email Routing
 const say = (status, error) => Response.json({ error }, { status });
 
 async function postcards(request, env, pathname) {
@@ -36,21 +39,82 @@ async function postcards(request, env, pathname) {
   const { origin } = new URL(request.url);
   if (request.headers.get("Origin") !== origin) return say(403, "only from the website");
   if ((+request.headers.get("Content-Length") || Infinity) > MAX_BYTES) return say(413, "too big");
+  if ((request.headers.get("Content-Type") || "").startsWith("multipart/form-data")) return sendPostcard(request, env, store);
+
   const data = new Uint8Array(await request.arrayBuffer());
   if (data.length > MAX_BYTES) return say(413, "too big");
-  if (data.length < 4 || data[0] !== 0xff || data[1] !== 0xd8 || data[2] !== 0xff) return say(415, "not a JPEG");
+  if (!isJpeg(data)) return say(415, "not a JPEG");
 
-  const today = `count:${new Date().toISOString().slice(0, 10)}`;
-  const count = +(await store.get(today)) || 0;
-  if (count >= PER_DAY) return say(429, "enough for today");
+  const day = await today(store);
+  if (day.full) return say(429, "enough for today");
   const fresh = crypto.randomUUID();
   try {
     await store.put(`card:${fresh}`, data);
-    await store.put(today, String(count + 1), { expirationTtl: 2 * 86400 }).catch(() => {});
+    await day.add();
   } catch {
     return say(503, "storage is full for today");
   }
   return Response.json({ url: `${origin}/postcards/${fresh}.jpg` });
+}
+
+const isJpeg = (d) => d.length > 3 && d[0] === 0xff && d[1] === 0xd8 && d[2] === 0xff;
+const safe = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+async function today(store) {
+  const key = `count:${new Date().toISOString().slice(0, 10)}`;
+  const count = +(await store.get(key)) || 0;
+  return { full: count >= PER_DAY, add: () => store.put(key, String(count + 1), { expirationTtl: 2 * 86400 }).catch(() => {}) };
+}
+
+async function isHuman(token, env, ip) {
+  const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ secret: env.TURNSTILE_SECRET, response: token, remoteip: ip || undefined }),
+  });
+  const reply = await res.json();
+  if (!reply.success) console.warn("robot check refused", reply["error-codes"]);
+  return reply.success === true;
+}
+
+async function sendPostcard(request, env, store) {
+  if (!env.EMAIL || !env.TURNSTILE_SECRET) return say(503, "email isn't set up");
+  const form = await request.formData().catch(() => null);
+  if (!form) return say(400, "unreadable");
+  const field = (k, max) => String(form.get(k) ?? "").trim().slice(0, max);
+  const name = field("name", 60).replace(/\s+/g, " "), email = field("email", 120), message = field("message", 1200);
+  if (!message || !/^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]+$/.test(email)) return say(400, "something is missing");
+
+  try {
+    if (!(await isHuman(field("token", 2048), env, request.headers.get("CF-Connecting-IP")))) return say(403, "robot check failed");
+  } catch { return say(502, "robot check unavailable"); }
+  const day = await today(store);
+  if (day.full) return say(429, "enough for today");
+
+  const file = form.get("picture");
+  const picture = file && typeof file !== "string" ? new Uint8Array(await file.arrayBuffer()) : null;
+  const withPicture = picture && isJpeg(picture);
+  const who = name || email;
+  try {
+    await env.EMAIL.send({
+      to: TO,
+      from: { email: FROM, name: "Your portfolio" },
+      replyTo: email,
+      subject: `Postcard from ${who}`,
+      text: `${message}\n\n${name ? `${name}, ` : ""}${email}\nReply to this email to write back.`,
+      html: `<div style="max-width:600px;font:16px/1.5 Helvetica,Arial,sans-serif;color:#111110">
+${withPicture ? '<img src="cid:postcard" alt="The postcard, front and back" width="600" style="display:block;width:100%;height:auto;border:0">' : ""}
+<p style="white-space:pre-wrap;margin:24px 0">${safe(message)}</p>
+<p style="margin:0;color:#77766f;font-size:14px">${name ? `${safe(name)}, ` : ""}${safe(email)}<br>Reply to this email to write back.</p>
+</div>`,
+      attachments: withPicture ? [{ content: picture, filename: "postcard.jpg", type: "image/jpeg", disposition: "inline", contentId: "postcard" }] : [],
+    });
+  } catch (err) {
+    console.error("postcard email failed", err.code, err.message);
+    return say(502, "email couldn't be sent");
+  }
+  await day.add();
+  return Response.json({ sent: true });
 }
 
 /* ---------- videos ----------

@@ -33,12 +33,13 @@ window.SITE = {
   },
 
   /* ---- Contact form -------------------------------------------------------
-     Postcards reach your inbox through Web3Forms (free, 250 a month):
-     1. get an access key at web3forms.com with your email, and paste it below
-        (it only lets people send TO you, so it can be public);
-     2. at app.web3forms.com, open the form and turn on hCaptcha, so anything that
-        skipped the robot check is refused.
-     Left empty, "Send" opens the visitor's email app with the postcard text. */
+     Postcards are emailed by the site itself, picture attached (see worker.js), after a
+     Cloudflare Turnstile robot check. turnstileKey is that check's site key, which is public;
+     its secret key lives only in Cloudflare, never in these files.
+     postcardKey is the backup, used only if that fails: a Web3Forms access key (also public;
+     free, 250 a month, with hCaptcha turned on for the form at app.web3forms.com).
+     With both empty, "Send" opens the visitor's email app with the postcard text. */
+  turnstileKey: "0x4AAAAAAGxN3ONeRAPerlJM",
   postcardKey: "fa5fc7c6-37d9-4910-beb5-d6024da83795",
 
   links: [

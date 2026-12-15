@@ -759,6 +759,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .pc__line.is-invalid { border-bottom-color: var(--red); box-shadow: 0 1px 0 var(--red); }
 .pc__status { min-height: 1.4em; text-align: center; margin: 22px 0 0; color: var(--muted); }
 .pc__status.err { color: var(--red); }
+.pc__check { display: flex; justify-content: center; padding-top: 8px; }   /* the robot check, only seen when it needs a click */
 
 /* sending: the card (2) sits between the postbox (1) and a copy of the box's lower part (3), so it slips into the slot.
    The moves themselves are in postcard.js */

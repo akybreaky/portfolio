@@ -10,5 +10,7 @@
     "run_worker_first": ["/videos/*", "/postcards", "/postcards/*"]
   },
   // where postcard pictures are kept. No id on purpose: Cloudflare creates it on the first deploy.
-  "kv_namespaces": [{ "binding": "POSTCARDS" }]
+  "kv_namespaces": [{ "binding": "POSTCARDS" }],
+  // lets worker.js send email, to this one address only
+  "send_email": [{ "name": "EMAIL", "destination_address": "ankhiemle02@gmail.com" }]
 }
