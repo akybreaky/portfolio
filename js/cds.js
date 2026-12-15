@@ -139,7 +139,114 @@
     kick();
   }
 
+  /* ---- fav-track preview: play/pause, volume, progress ring ---- */
+  const audio = new Audio();
+  audio.preload = "none";
+  const player = $("[data-cd-player]"), playBtn = $("[data-cd-play]"), vol = $("[data-cd-vol]");
+  const timeEl = $("[data-cd-time]"), credit = $("[data-cd-credit]");
+  let playing = false;
+  const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+  const setVol = () => { audio.volume = +vol.value; vol.style.setProperty("--v", vol.value); };
+  setVol();
+  vol.addEventListener("input", setVol);
+  // iPhones and iPads only take volume from the device's buttons, so the slider would do nothing there
+  if ((() => { const t = new Audio(); t.volume = 0.5; return t.volume !== 0.5; })()) vol.closest(".cds__vol").hidden = true;
+  const paint = () => {
+    const d = audio.duration || 30, t = audio.currentTime || 0;
+    timeEl.textContent = mmss(Math.max(0, d - t));
+    playBtn.style.setProperty("--p", (t / d).toFixed(4));
+  };
+  const setPlaying = (on) => {
+    playing = on;
+    playBtn.setAttribute("aria-pressed", on);
+    playBtn.setAttribute("aria-label", on ? "Pause fav track" : "Play fav track");
+  };
+  const sync = () => setPlaying(!audio.paused);
+  audio.addEventListener("play", sync);
+  audio.addEventListener("pause", sync);
+  audio.addEventListener("timeupdate", paint);
+  audio.addEventListener("loadedmetadata", paint);
+  audio.addEventListener("ended", () => { audio.currentTime = 0; paint(); });
+  playBtn.addEventListener("click", () => (audio.paused ? audio.play().catch(sync) : audio.pause()));
+  function loadTrack(a) {
+    audio.pause();
+    setPlaying(false);   // changing src right after pause() makes the browser drop the "pause" event
+    if (a.preview) { if (audio.src !== a.preview) audio.src = a.preview; audio.currentTime = 0; }
+    else audio.removeAttribute("src");
+    player.hidden = !a.preview;
+    credit.hidden = !(a.preview && a.previewLink);
+    if (a.previewLink) credit.href = a.previewLink;
+    timeEl.textContent = "0:30";
+    playBtn.style.setProperty("--p", 0);
+    playBtn.setAttribute("aria-label", `Play ${a.track}`);
+  }
+
+  /* ---- colour blobs: the cover's strongest, most different colours ---- */
+  const glow = $$("[data-cd-glow] i");
+  const palettes = albums.map((a) => palette((a.glow || [a.bg, a.fg]).filter(Boolean).map(hexHsl)));   // until (or without) a cover
+  function rgbHsl(r, g, b) {
+    r /= 255; g /= 255; b /= 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), c = max - min, l = (max + min) / 2;
+    const h = !c ? 0 : max === r ? ((g - b) / c + 6) % 6 : max === g ? (b - r) / c + 2 : (r - g) / c + 4;
+    return [h * 60, c ? c / (1 - Math.abs(2 * l - 1)) : 0, l];
+  }
+  function hexHsl(hex) { const n = parseInt(hex.slice(1), 16); return rgbHsl(n >> 16, (n >> 8) & 255, n & 255); }
+  // five blobs from 1-5 colours, kept pale on the light theme and deep on the dark one so the text stays readable
+  function palette(cols) {
+    if (!cols.length) return [];
+    const mid = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    return glow.map((_, n) => {
+      const [h, s, l] = cols[n % cols.length];
+      const sat = s < 0.08 ? s : mid(s, 0.5, 0.9);
+      const css = (L) => `hsl(${h.toFixed(0)} ${(sat * 100).toFixed(0)}% ${(L * 100).toFixed(0)}%)`;
+      return [css(mid(l, 0.7, 0.82)), css(mid(l, 0.3, 0.42))];
+    });
+  }
+  function coverColors(img) {
+    const N = 48, c = document.createElement("canvas");
+    c.width = c.height = N;
+    const x = c.getContext("2d", { willReadFrequently: true });
+    x.drawImage(img, 0, 0, N, N);
+    const d = x.getImageData(0, 0, N, N).data, bins = Array.from({ length: 24 }, () => ({ w: 0, r: 0, g: 0, b: 0 }));
+    for (let p = 0; p < d.length; p += 4) {
+      const [r, g, b] = [d[p], d[p + 1], d[p + 2]], chroma = (Math.max(r, g, b) - Math.min(r, g, b)) / 255;
+      if (chroma < 0.06) continue;
+      const bin = bins[Math.floor(rgbHsl(r, g, b)[0] / 15) % 24], w = chroma * chroma;   // vivid pixels count most
+      bin.w += w; bin.r += r * w; bin.g += g * w; bin.b += b * w;
+    }
+    // take the strongest colour, then keep adding the one that is both strong and unlike those already taken
+    const cands = bins.filter((b) => b.w).map((b) => ({ w: b.w, hsl: rgbHsl(b.r / b.w, b.g / b.w, b.b / b.w) })).sort((a, b) => b.w - a.w);
+    const picked = [], gap = (a, b) => { const g = Math.abs(a[0] - b[0]); return Math.min(g, 360 - g); };
+    while (picked.length < 4) {
+      let best = null, score = 0;
+      for (const c of cands) {
+        const g = picked.length ? Math.min(...picked.map((p) => gap(p, c.hsl))) : 60;
+        const s = g < 12 || c.w < cands[0].w * 0.02 ? 0 : Math.sqrt(c.w) * Math.min(g, 60);
+        if (s > score) { score = s; best = c; }
+      }
+      if (!best) break;
+      picked.push(best.hsl);
+    }
+    return picked;
+  }
+  const paintGlow = (i) => glow.forEach((el, n) => {
+    const [light, dark] = palettes[i][n] || ["transparent", "transparent"];
+    el.style.setProperty("--cl", light);
+    el.style.setProperty("--cd", dark);
+  });
+  albums.forEach((a, i) => {
+    if (!a.cover || a.glow) return;
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      try { const cols = coverColors(img); if (cols.length) palettes[i] = palette(cols); } catch { /* unreadable cover: keep bg/fg */ }
+      if (i === active) paintGlow(i);
+    };
+    img.src = a.cover;
+  });
+
   function setActive(i) {
+    const changed = i !== active;
     active = i;
     discs.forEach((d, n) => d.classList.toggle("is-active", n === i));
     const a = albums[i];
@@ -149,13 +256,15 @@
     field("track").textContent = a.track;
     field("stars").textContent = "★".repeat(a.stars || 0) + "☆".repeat(5 - (a.stars || 0));
     field("take").textContent = `“${a.take}”`;
+    field("take").classList.toggle("is-long", a.take.length > 90);   // long reviews get smaller type so they stay under the disc
     field("count").textContent = `${String(i + 1).padStart(2, "0")} / ${String(albums.length).padStart(2, "0")}`;
+    if (changed) { loadTrack(a); paintGlow(i); }
     $("[data-cd-prev]").disabled = i === 0;
     $("[data-cd-next]").disabled = i === albums.length - 1;
     loop3();
     // the description slides up and fades in, line by line
     if (!reducedMotion())
-      [field("title"), $(".cds__meta"), field("stars"), $(".cds__by"), field("take")].forEach((el, k) =>
+      [field("title"), $(".cds__meta"), player, field("stars"), field("take")].forEach((el, k) =>
         el.animate([{ opacity: 0, transform: "translateY(18px)" }, { opacity: 1, transform: "none" }],
           { duration: 560, delay: k * 70, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards" }));
   }
@@ -170,7 +279,7 @@
     last = t;
     const settled = !stage.classList.contains("is-moving");
     speed.forEach((v, i) => {
-      const goal = i === active && settled && !holding && !reducedMotion() ? 46 : 0;   // deg per second
+      const goal = i === active && settled && !holding && !reducedMotion() ? (playing ? 150 : 46) : 0;   // deg per second; faster while the song plays
       const nv = v + (goal - v) * Math.min(1, dt * (goal ? 1.6 : 3));
       speed[i] = Math.abs(nv) < 0.05 ? 0 : nv;
       if (speed[i]) {
@@ -269,6 +378,6 @@
   $("[data-cd-next]").addEventListener("click", () => go(target + 1));
   addEventListener("resize", layout);
 
-  pos = target = Math.min(1, albums.length - 1);
+  pos = target = 0;                 // open on the first album
   layout();
 })();

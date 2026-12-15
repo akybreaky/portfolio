@@ -237,6 +237,8 @@
     const email = emailIn.value.trim();
     const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
     emailIn.closest(".pc__line").classList.toggle("is-invalid", !emailOk);
+    clearTimeout(setFront.t);
+    const wasFlipped = card.classList.contains("is-flipped");
     card.classList.remove("is-flipped");
     if (!message) { say("Your postcard is blank! Write a little something first.", true); text.focus(); return; }
     if (!emailOk) { say("Add your email on the “Reply to” line so I can write back.", true); emailIn.focus(); return; }
@@ -255,33 +257,120 @@
     };
 
     card.classList.add("is-stamped");
+    // on phones the Send button is below the card: bring the card back into view for the show
+    const r = desk.getBoundingClientRect();
+    if (r.top < 60 || r.bottom > innerHeight) desk.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "center" });
+    const sent = sentScreen();                       // set up (unseen) while the stamp lands, so nothing has to load mid-move
     try {
-      await Promise.all([deliver(payload), new Promise((r) => setTimeout(r, 700))]);
-      card.classList.add("is-flying");
+      await Promise.all([boxPic.decode().catch(() => {}), deliver(payload), new Promise((r) => setTimeout(r, wasFlipped ? 1100 : 700))]);
       say("");
-      setTimeout(showSent, 900);
+      post(sent);
     } catch (err) {
+      sent.remove();
       card.classList.remove("is-stamped");
       sendBtn.disabled = false;
       say(`Hmm, the post office is closed (${err.message}). Try again, or email ${S.email}.`, true);
     }
   });
 
-  function showSent() {
+  /* Where the slot is in the postbox picture, as fractions of its width / height */
+  const SLOT = { left: 0.154, right: 0.849, top: 0.244, lip: 0.327 };
+  const boxPic = new Image();
+  boxPic.src = OBJ("postbox");                       // loaded ahead, so it's there when the card is sent
+
+  let moves = [];                                    // animations that hold their last pose until cleaned up
+  function sentScreen() {
     const sent = document.createElement("div");
-    sent.className = "pc__sent";
-    sent.innerHTML = `<div><img src="${esc(OBJ("postbox"))}" alt=""><h3>Postcard sent!</h3><p>Thank you, I'll write back soon.</p><button class="pill" type="button">Write another</button></div>`;
-    card.style.visibility = "hidden";
-    desk.appendChild(sent);
+    sent.className = "pc__sent is-waiting";
+    sent.inert = true;
+    sent.innerHTML = `<div><span class="pc__box"><img src="${esc(OBJ("postbox"))}" alt=""></span><h3>Postcard sent!</h3><p>Thank you, I'll write back soon.</p><button class="pill" type="button">Write another</button></div>`;
     $("button", sent).addEventListener("click", () => {
       sent.remove();
       form.reset();
       lastGood = ""; lastCaret = 0; fit();
-      card.classList.remove("is-stamped", "is-flying", "is-flipped");
+      moves.forEach((m) => m.cancel()); moves = [];
+      card.classList.remove("is-stamped", "is-flipped");
       card.style.visibility = "";
       sendBtn.disabled = false;
-      text.focus();
+      if (!reducedMotion()) card.animate([{ opacity: 0, transform: "translateY(40px) rotate(-1.5deg)" }, { opacity: 1, transform: "none" }], { duration: 600, easing: "cubic-bezier(.2,.8,.2,1)" });
+      text.focus({ preventScroll: true });
     });
+    desk.appendChild(sent);
+    return sent;
+  }
+
+  /* The card goes from the desk into the postbox in one unbroken move: up in an arc while it turns and
+     shrinks, then straight down into the slot. Everything is scheduled at once, on one clock. */
+  const UP = 1050, IN = 800, DONE = UP + IN;         // ms: rise to the top of the arc, drop into the slot
+  async function post(sent) {
+    const box = $(".pc__box", sent);
+    let lip = null;
+    const move = (el, frames, opts) => {
+      const m = el.animate(frames, { fill: "both", ...opts });
+      moves.push(m);
+      return m.finished;
+    };
+    const finish = () => {
+      card.style.visibility = "hidden";
+      card.classList.remove("is-posting");
+      if (lip) lip.remove();
+      sent.classList.remove("is-waiting");
+      sent.inert = false;
+    };
+    if (reducedMotion()) { finish(); return; }
+
+    try {
+      // the box waits a little larger, in the middle of where the card was
+      const c = { x: card.offsetLeft, y: card.offsetTop, w: card.offsetWidth, h: card.offsetHeight };
+      const d = desk.getBoundingClientRect(), b = box.getBoundingClientRect();
+      const small = { x: b.left - d.left, y: b.top - d.top, w: b.width, h: b.height };
+      const k = 1.4, w = small.w * k, h = small.h * k;
+      const big = { x: c.x + (c.w - w) / 2, y: c.y + (c.h - h) * 0.6, w, h };
+      const bigAt = (dy = 0) => `translate(${big.x + big.w / 2 - small.x - small.w / 2}px, ${big.y + big.h - small.y - small.h + dy}px) scale(${k})`;
+
+      // in front of the card: the same box, from the slot's lower lip down
+      lip = $("img", box).cloneNode();
+      lip.className = "pc__lip";
+      lip.style.cssText = `left:${big.x}px;top:${big.y}px;width:${big.w}px;clip-path:inset(${SLOT.lip * 100}% 0 0 0);opacity:0`;
+      desk.appendChild(lip);
+
+      // the card's path, worked out frame by frame so size, turn and height all flow into each other
+      const s = (big.w * (SLOT.right - SLOT.left) * 0.86) / c.w;
+      const dx = big.x + (big.w * (SLOT.left + SLOT.right)) / 2 - c.x - c.w / 2;
+      const mid = c.y + c.h / 2, ch = c.h * s;
+      const top = big.y + big.h * SLOT.top - 22 - ch / 2 - mid;        // top of the arc: just above the slot
+      const end = big.y + big.h * SLOT.lip + 8 + ch / 2 - mid;         // fully behind the lip
+      const clamp = (v) => Math.max(0, Math.min(1, v));
+      const smooth = (v) => v * v * v * (v * (v * 6 - 15) + 10);       // starts and stops gently
+      const path = Array.from({ length: 93 }, (_, n) => {
+        const t = (n / 92) * DONE;
+        const e = smooth(clamp(t / (UP + 120)));
+        const u = clamp((t - UP) / IN);
+        const y = t < UP ? top * smooth(t / UP) : top + (end - top) * u * u * (2 - u);
+        const tilt = -5 * Math.sin(Math.PI * clamp(t / (UP + 120)));
+        return { offset: n / 92, transform: `translate(${(dx * e).toFixed(2)}px, ${y.toFixed(2)}px) scale(${Math.pow(s, e).toFixed(4)}) rotate(${tilt.toFixed(2)}deg) rotateY(${(180 * e).toFixed(2)}deg)` };
+      });
+
+      // gone once it's inside. (Not with opacity: fading a 3D card flattens it and shows its back mirrored.)
+      path.push({ offset: 1, transform: path[92].transform.replace(/scale\([^)]*\)/, "scale(0)") });
+
+      card.classList.add("is-posting");
+      sent.classList.remove("is-waiting");
+      move(card, path, { duration: DONE });
+      move(box, [{ opacity: 0, transform: bigAt(36) }, { opacity: 1, transform: bigAt() }], { duration: 750, delay: 260, easing: "cubic-bezier(.22,.8,.3,1)" });
+      move(lip, [{ opacity: 1 }, { opacity: 1 }], { duration: DONE + 40 - UP, delay: UP, fill: "none" });
+      // the message comes up under the box as it eases down to its final size
+      const settle = DONE + 60;
+      $$("h3, p, .pill", sent).forEach((el, n) =>
+        move(el, [{ opacity: 0, transform: "translateY(18px)" }, { opacity: 1, transform: "none" }],
+          { duration: 650, delay: settle + 260 + n * 80, easing: "cubic-bezier(.22,.8,.3,1)", fill: "backwards" }));
+      await move(box, [{ opacity: 1, transform: bigAt() }, { opacity: 1, transform: "translate(0px, 0px) scale(1)" }],
+        { duration: 800, delay: settle, easing: "cubic-bezier(.45,.05,.2,1)", fill: "forwards" });
+      finish();
+    } catch {
+      moves.forEach((m) => m.cancel());              // whatever happens, end on the "sent" message
+      finish();
+    }
   }
 
   form.addEventListener("submit", (e) => e.preventDefault());

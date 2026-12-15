@@ -5,8 +5,11 @@
 window.SITE = {
   name: "An-Khiem Le",
   role: "CS student",
-  city: "Your City",
-  email: "hello@yourname.com",
+  city: "Montreal, QC",
+  timeZone: "America/Toronto",   // Montreal's time zone: the clock in the top bar shows the time there, wherever the visitor is
+  email: "ankhiemle02@gmail.com",
+  headshot: "img/headshot.webp",   // photo for the ID card by the intro, e.g. "img/headshot.webp" (square works best). Empty = your initials
+  // The ID card's LinkedIn link comes from `links` below. Its QR code is a picture, img/qr-linkedin.svg: remake it if that address changes.
 
   // The opening headline + collage is drawn in index.html (exported from Figma).
 
@@ -26,7 +29,7 @@ window.SITE = {
     books:    "img/objects/photos.webp",
     // postcard
     // (the stamp is img/objects/stamp.webp, a blank stamp visitors can fill with their own photo)
-    postbox:  "",   // shown after a postcard is sent
+    postbox:  "img/objects/postbox.webp",   // the postcard drops into its slot when sent (slot position: SLOT in postcard.js)
     // (the footer's floating objects are in index.html, pictures in img/objects/)
   },
 
@@ -37,9 +40,9 @@ window.SITE = {
   postcardEndpoint: "",
 
   links: [
-    { label: "Email",     value: "hello@yourname.com",          href: "mailto:hello@yourname.com" },
-    { label: "Instagram", value: "@yourname",                   href: "https://instagram.com/" },
-    { label: "LinkedIn",  value: "linkedin.com/in/yourname",    href: "https://linkedin.com/" },
+    { label: "Email",     value: "ankhiemle02@gmail.com",       href: "mailto:ankhiemle02@gmail.com" },
+    { label: "Instagram", value: "@ankhiemle",                  href: "https://www.instagram.com/ankhiemle/" },
+    { label: "LinkedIn",  value: "linkedin.com/in/an-khiem-le", href: "https://www.linkedin.com/in/an-khiem-le" },
     { label: "Resume",    value: "upon request",                href: "#postcard" },
   ],
 
@@ -58,39 +61,41 @@ window.SITE = {
     { title: "Project Four",  kind: "Product",        year: "2024", skin: "plastic",
       text: "Describe the project in two or three sentences.",
       images: ["https://picsum.photos/seed/p4a/900/600"] },
-    { title: "Project Five",  kind: "Photography",    year: "2023", skin: "wood",
-      text: "Describe the project in two or three sentences.",
-      images: ["https://picsum.photos/seed/p5a/900/600"] },
-    { title: "Project Six",   kind: "Side project",   year: "2023", skin: "felt-grey", face: "sleepy",
-      text: "Describe the project in two or three sentences.",
-      images: ["https://picsum.photos/seed/p6a/900/600"] },
-    { title: "Project Seven", kind: "Packaging",      year: "2022", skin: "shell-red",
-      text: "Describe the project in two or three sentences.",
-      images: ["https://picsum.photos/seed/p7a/900/600"] },
-    { title: "Archive",       kind: "Odds & ends",    year: "2019–22", skin: "puffer",
-      text: "Older work, experiments and sketches.",
-      images: ["https://picsum.photos/seed/p8a/900/600"] },
   ],
 
   /* ---- (2) Listening: CDs -------------------------------------------------
      cover: put an image URL of the album art to use it on the disc.
      Without one, a disc design is generated from `bg`, `fg` and `pattern`
-     (pattern: type | stripes | sun | dots | grid | wave). */
+     (pattern: type | stripes | sun | dots | grid | wave).
+     glow: optional, 1-5 colours for the blobs behind the discs. Left out, they are picked from the cover.
+     preview: a 30-second clip of the fav track, played by the ▶ button. To find one, open
+       https://itunes.apple.com/search?entity=song&limit=3&term=ARTIST+SONG
+     in a browser and copy the "previewUrl" (and "trackViewUrl" into previewLink).
+     Leave preview out and the play button is hidden for that album. */
   albums: [
-    { title: "Soft Static", artist: "Moonlit Arcade", year: 2021, track: "Porchlight", stars: 5,
-      take: "The album I put on when I can't decide what to put on.", bg: "#1f3bff", fg: "#d9ff3d", pattern: "type", cover: "" },
-    { title: "Lemon Hours", artist: "The Paper Satellites", year: 2019, track: "Citrus Season", stars: 4,
-      take: "Sounds exactly like the colour yellow.", bg: "#ffd43b", fg: "#e2471d", pattern: "sun", cover: "" },
-    { title: "Blue Hour Radio", artist: "Nana Okoro", year: 2023, track: "Late Bus", stars: 5,
-      take: "Night drives, windows down, nowhere to be.", bg: "#0e1a3a", fg: "#8fb7ff", pattern: "wave", cover: "" },
-    { title: "Cassette Summer", artist: "Field Day Club", year: 2018, track: "Sprinklers", stars: 4,
-      take: "Every song feels like the last week of July.", bg: "#ff6b3d", fg: "#fff3e0", pattern: "stripes", cover: "" },
-    { title: "Night Swimming Lessons", artist: "Inès Vale", year: 2022, track: "Deep End", stars: 5,
-      take: "Quiet, strange, and better every listen.", bg: "#123d2c", fg: "#c8f2d4", pattern: "dots", cover: "" },
-    { title: "Big Feelings, Small Room", artist: "Tomo & the Lamps", year: 2020, track: "Kettle", stars: 4,
-      take: "Made for rainy Sundays and too much tea.", bg: "#f2a7c3", fg: "#2b0f1d", pattern: "grid", cover: "" },
-    { title: "Heatwave Postcards", artist: "Sol Society", year: 2024, track: "Wish You Were", stars: 5,
-      take: "Instantly happy. No skips.", bg: "#e8e2d4", fg: "#d12a1c", pattern: "type", cover: "" },
+    { title: "you seem pretty sad for a girl so in love", artist: "Olivia Rodrigo", year: 2026, track: "maggots for brains", stars: 5,
+      take: "The pop star’s third album is a heartbreaking account of an intense romance and its demise. Its mood is perfectly reflected in the music, and her evolution as a songwriter is a sight to behold.",
+      bg: "#8fb3d6", fg: "#f2a7a0", pattern: "type", cover: "img/covers/olivia-rodrigo.webp",
+      glow: ["#7fb0cc", "#f58f93", "#8fb9d4", "#f7b7a8"],
+      preview: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/46/75/bc/4675bcf4-15a4-1964-1910-e05a3a042d19/mzaf_13727244110973964154.plus.aac.p.m4a",
+      previewLink: "https://music.apple.com/us/album/maggots-for-brains/6779097512?i=6779097538" },
+    { title: "Who's the Clown?", artist: "Audrey Hobert", year: 2025, track: "Thirst Trap", stars: 5,
+      take: "On her debut album, the Los Angeles singer-songwriter—who co-wrote with Gracie Abrams—pokes fun at emotional desperation. Her songs use specificity as a comedic weapon and, occasionally, a crutch.",
+      bg: "#e9e1cf", fg: "#1c2433", pattern: "type", cover: "img/covers/audrey-hobert.webp",
+      glow: ["#ead9a8", "#e0525f", "#7fa3bd", "#e8b071"],
+      preview: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/3d/bb/d4/3dbbd472-ec05-b69e-1c41-6e91b7d72725/mzaf_14403737829340029258.plus.aac.p.m4a",
+      previewLink: "https://music.apple.com/us/album/thirst-trap/1831597802?i=1831598188" },
+    { title: "HALO", artist: "Tiffany Day", year: 2026, track: "PRETTY4U", stars: 4,
+      take: "The songwriter and producer’s second album pairs bedroom-pop vulnerability with electroclash chaos to capture the emotional overload of growing up.",
+      bg: "#5b86b8", fg: "#f1d9c4", pattern: "type", cover: "img/covers/tiffany-day.webp",
+      // HALO isn't on Apple Music yet, so this is the preview from the PRETTY4U single
+      preview: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/5c/fe/64/5cfe64e7-8780-c3a4-74af-945d5688057b/mzaf_2562552009124502818.plus.aac.p.m4a",
+      previewLink: "https://music.apple.com/us/album/pretty4u/1849481157?i=1849481158" },
+    { title: "Heaven knows", artist: "PinkPantheress", year: 2023, track: "Another life (feat. Rema)", stars: 4,
+      take: "The debut album from the young pop figure transforms her jittery, emotional miniatures into songs that feel more extroverted, more joyful, and sometimes more complete.",
+      bg: "#1d1830", fg: "#f2ede6", pattern: "type", cover: "img/covers/pinkpantheress.webp",
+      preview: "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/47/17/63/47176370-edd1-29b3-cc3d-e6d7e2b24648/mzaf_16541736358868790230.plus.aac.p.m4a",
+      previewLink: "https://music.apple.com/us/album/another-life-feat-rema/1710637196?i=1710637197" },
   ],
 
   /* ---- (3) Photo albums: each book on the shelf ---------------------------

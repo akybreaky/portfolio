@@ -14,7 +14,7 @@
   /* clock */
   const clock = $("[data-clock]");
   const tick = () => {
-    clock.textContent = `${S.city} · ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+    clock.textContent = `${S.city} · ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", timeZone: S.timeZone })}`;
   };
   tick(); setInterval(tick, 30_000);
 
@@ -301,7 +301,9 @@
   });
 
   /* ---------- footer list ---------- */
+  // long addresses may only wrap after a slash or before an @, never inside a hyphenated name
+  const wrapAt = (v) => (v.match(/@?[^/@]+\/?|[/@]/g) || []).map((p) => `<span class="nb">${esc(p)}</span>`).join("<wbr>");
   $("[data-links]").innerHTML = S.links
-    .map((l) => `<li><a href="${esc(l.href)}" ${/^https?:/.test(l.href) ? 'target="_blank" rel="noopener"' : ""}><span class="big">${esc(l.label)}</span><span class="mono">${esc(l.value).replace(/(\/)/g, "$1<wbr>").replace(/@/g, "<wbr>@")}</span></a></li>`)
+    .map((l) => `<li><a href="${esc(l.href)}" ${/^https?:/.test(l.href) ? 'target="_blank" rel="noopener"' : ""}><span class="big">${esc(l.label)}</span><span class="mono">${wrapAt(l.value)}</span></a></li>`)
     .join("");
 })();
