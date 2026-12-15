@@ -1,0 +1,11 @@
+# kept out of the published site
+.git
+.gitignore
+.assetsignore
+.wrangler
+.claude
+node_modules
+wrangler.jsonc
+worker.js
+README.md
+README.txt

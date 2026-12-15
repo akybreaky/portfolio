@@ -1,0 +1,12 @@
+{
+  // How Cloudflare publishes the site. "name" must match the project's name there.
+  "name": "portfolio",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-08",
+  "observability": { "enabled": true },
+  "assets": {
+    "directory": ".",
+    "binding": "ASSETS",
+    "run_worker_first": ["/videos/*"]
+  }
+}
